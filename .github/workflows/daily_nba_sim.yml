@@ -1,0 +1,144 @@
+name: Daily NBA Simulation & Self-Calibration
+
+on:
+  schedule:
+    # Daily Pre-Game Simulation & Recording: 22:30 UTC (17:30 EST / 14:30 PST)
+    - cron: '30 22 * * *'
+    # Daily Post-Game Actuals Sync & Calibration Iteration: 14:30 UTC (09:30 EST / 06:30 PST)
+    - cron: '30 14 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode (pregame / postgame / both / backtest)'
+        required: true
+        default: 'pregame'
+        type: choice
+        options:
+          - pregame
+          - postgame
+          - both
+          - backtest
+      game_date:
+        description: 'Optional override date YYYY-MM-DD (blank = automatic US/ET date)'
+        required: false
+        default: ''
+        type: string
+      sims:
+        description: 'Monte Carlo simulations per game'
+        required: false
+        default: '300'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nba-sim-daily
+  cancel-in-progress: false
+
+jobs:
+  run-nba-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore completed NBA game summary cache
+        uses: actions/cache@v4
+        with:
+          path: data/cache/games
+          key: nba-games-2027-${{ github.run_id }}
+          restore-keys: |
+            nba-games-2027-
+
+      - name: Determine execution mode
+        id: mode
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            MODE="${{ inputs.mode }}"
+          elif [[ "${{ github.event.schedule }}" == "30 14 * * *" ]]; then
+            MODE="postgame"
+          else
+            MODE="pregame"
+          fi
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "Selected execution mode: ${MODE}"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Run Post-Game Evaluation & Calibration Iteration
+        if: steps.mode.outputs.mode == 'postgame' || steps.mode.outputs.mode == 'both'
+        run: |
+          DATE_ARG=""
+          if [[ -n "${{ inputs.game_date }}" ]]; then
+            DATE_ARG="--date ${{ inputs.game_date }}"
+          fi
+          python3 -m nba_sim.cli postgame ${DATE_ARG}
+          python3 -m nba_sim.cli status
+
+      - name: Run Pre-Game Live Simulation & Recording
+        if: steps.mode.outputs.mode == 'pregame' || steps.mode.outputs.mode == 'both'
+        run: |
+          DATE_ARG=""
+          if [[ -n "${{ inputs.game_date }}" ]]; then
+            DATE_ARG="--date ${{ inputs.game_date }}"
+          fi
+          SIMS="${{ inputs.sims || '300' }}"
+          python3 -m nba_sim.cli pregame ${DATE_ARG} --sims "${SIMS}" --force
+
+      - name: Run Walk-Forward Backtest (manual option)
+        if: steps.mode.outputs.mode == 'backtest'
+        run: |
+          python3 -m nba_sim.cli backtest --days 10 --sims 80
+
+      - name: Publish Markdown Summary to GitHub Actions UI
+        shell: bash
+        run: |
+          echo "## 🏀 NBA Simulation & Calibration Run (${{ steps.mode.outputs.mode }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python3 -m nba_sim.cli status >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          LATEST_PRE=$(ls -t reports/pregame_*.md 2>/dev/null | head -n 1 || true)
+          if [[ -n "$LATEST_PRE" && ( "${{ steps.mode.outputs.mode }}" == "pregame" || "${{ steps.mode.outputs.mode }}" == "both" ) ]]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            cat "$LATEST_PRE" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          LATEST_CAL=$(ls -t reports/postgame_calibration_*.json 2>/dev/null | head -n 1 || true)
+          if [[ -n "$LATEST_CAL" && ( "${{ steps.mode.outputs.mode }}" == "postgame" || "${{ steps.mode.outputs.mode }}" == "both" ) ]]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Latest Post-Game Calibration Log (\`${LATEST_CAL}\`)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat "$LATEST_CAL" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Commit & Push Updated Database and Daily Reports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/nba_sim.db reports/
+          if git diff --cached --quiet; then
+            echo "No database or report changes to commit."
+          else
+            VER=$(python3 -c "from nba_sim.db import SimulationDB; print(SimulationDB().get_latest_model_version()[0])")
+            STAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+            git commit -m "chore(nba-sim): daily ${{ steps.mode.outputs.mode }} run (${VER}) - ${STAMP}"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi

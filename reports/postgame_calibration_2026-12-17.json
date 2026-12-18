@@ -1,0 +1,113 @@
+{
+  "date": "2026-12-17",
+  "recorded_actuals": 3,
+  "from_version": "v1.0.12",
+  "to_version": "v1.0.13",
+  "day_evaluation": {
+    "eval_games": 3,
+    "score_mae": 6.998,
+    "margin_mae": 9.663,
+    "total_mae": 11.41,
+    "win_acc": 0.0,
+    "brier_score": 0.3363,
+    "spread_slope": 1.0,
+    "bias": {
+      "team_pts_bias": -4.888,
+      "home_margin_bias": -6.157,
+      "possessions_bias": -0.867,
+      "pf_bias": 0.69,
+      "fta_bias": -5.78,
+      "three_pa_bias": 3.088,
+      "tov_bias": 0.667,
+      "orb_bias": -1.333
+    },
+    "vegas_benchmark": {
+      "games_with_odds": 2,
+      "vegas_margin_mae": 8.5,
+      "vegas_total_mae": 5.0,
+      "vegas_win_acc": 0.5
+    }
+  },
+  "rolling_evaluation": {
+    "eval_games": 60,
+    "score_mae": 9.092,
+    "margin_mae": 12.484,
+    "total_mae": 13.165,
+    "win_acc": 0.5333,
+    "brier_score": 0.2458,
+    "spread_slope": 0.441,
+    "bias": {
+      "team_pts_bias": -1.427,
+      "home_margin_bias": 2.173,
+      "possessions_bias": 1.425,
+      "pf_bias": 2.712,
+      "fta_bias": -1.005,
+      "three_pa_bias": 2.289,
+      "tov_bias": 0.667,
+      "orb_bias": -1.333
+    },
+    "vegas_benchmark": {
+      "games_with_odds": 59,
+      "vegas_margin_mae": 11.398,
+      "vegas_total_mae": 12.415,
+      "vegas_win_acc": 0.661
+    }
+  },
+  "param_deltas": {
+    "pace_cal_mult": {
+      "old": 0.95609,
+      "new": 0.96244,
+      "delta": 0.00635
+    },
+    "fg2_cal_offset": {
+      "old": 0.02828,
+      "new": 0.02269,
+      "delta": -0.00559
+    },
+    "fg3_cal_offset": {
+      "old": 0.02084,
+      "new": 0.01672,
+      "delta": -0.00412
+    },
+    "three_rate_mult": {
+      "old": 1.05189,
+      "new": 1.07875,
+      "delta": 0.02686
+    },
+    "foul_cal_mult": {
+      "old": 0.9342,
+      "new": 0.95788,
+      "delta": 0.02368
+    },
+    "tov_cal_mult": {
+      "old": 1.0,
+      "new": 1.02125,
+      "delta": 0.02125
+    },
+    "orb_cal_mult": {
+      "old": 1.0,
+      "new": 0.95,
+      "delta": -0.05
+    },
+    "home_court_fg_boost": {
+      "old": 0.00268,
+      "new": 0.00439,
+      "delta": 0.00171
+    },
+    "home_court_def_boost": {
+      "old": 0.00243,
+      "new": 0.00357,
+      "delta": 0.00114
+    },
+    "defense_impact_weight": {
+      "old": 0.54435,
+      "new": 0.50533,
+      "delta": -0.03902
+    },
+    "team_residual_weight": {
+      "old": 0.38103,
+      "new": 0.34669,
+      "delta": -0.03434
+    }
+  }
+}
