@@ -1,113 +1,149 @@
 {
   "date": "2026-12-17",
   "recorded_actuals": 3,
-  "from_version": "v1.0.12",
-  "to_version": "v1.0.13",
+  "from_version": "v1.0.13",
+  "to_version": "v1.0.14",
   "day_evaluation": {
     "eval_games": 3,
-    "score_mae": 6.998,
-    "margin_mae": 9.663,
-    "total_mae": 11.41,
-    "win_acc": 0.0,
-    "brier_score": 0.3363,
+    "score_mae": 6.923,
+    "margin_mae": 8.227,
+    "total_mae": 9.3,
+    "win_acc": 0.6667,
+    "brier_score": 0.2861,
     "spread_slope": 1.0,
     "bias": {
-      "team_pts_bias": -4.888,
-      "home_margin_bias": -6.157,
-      "possessions_bias": -0.867,
-      "pf_bias": 0.69,
-      "fta_bias": -5.78,
-      "three_pa_bias": 3.088,
-      "tov_bias": 0.667,
-      "orb_bias": -1.333
+      "team_pts_bias": -4.65,
+      "home_margin_bias": -7.8,
+      "possessions_bias": -2.057,
+      "pf_bias": 1.303,
+      "fta_bias": -5.083,
+      "three_pa_bias": 1.945,
+      "tov_bias": 0.0,
+      "orb_bias": 0.0
+    },
+    "pure_basketball": {
+      "pure_margin_mae": 9.557,
+      "pure_total_mae": 14.883
+    },
+    "opening_line_benchmark": {
+      "games_with_open": 3,
+      "open_margin_mae": 7.833,
+      "open_total_mae": 9.167,
+      "open_win_acc": 0.6667,
+      "model_ats_open_acc": 0.5,
+      "model_ats_open_n": 2,
+      "model_ou_open_acc": 0.5,
+      "model_ou_open_n": 2
     },
     "vegas_benchmark": {
-      "games_with_odds": 2,
-      "vegas_margin_mae": 8.5,
-      "vegas_total_mae": 5.0,
-      "vegas_win_acc": 0.5
+      "games_with_odds": 3,
+      "vegas_margin_mae": 7.167,
+      "vegas_total_mae": 9.833,
+      "vegas_win_acc": 0.6667,
+      "model_ats_close_acc": 0.5,
+      "model_ats_close_n": 2,
+      "model_ou_close_acc": 1.0,
+      "model_ou_close_n": 3
     }
   },
   "rolling_evaluation": {
     "eval_games": 60,
-    "score_mae": 9.092,
-    "margin_mae": 12.484,
-    "total_mae": 13.165,
-    "win_acc": 0.5333,
-    "brier_score": 0.2458,
-    "spread_slope": 0.441,
+    "score_mae": 8.673,
+    "margin_mae": 11.638,
+    "total_mae": 12.457,
+    "win_acc": 0.65,
+    "brier_score": 0.2336,
+    "spread_slope": 0.654,
     "bias": {
-      "team_pts_bias": -1.427,
-      "home_margin_bias": 2.173,
-      "possessions_bias": 1.425,
-      "pf_bias": 2.712,
-      "fta_bias": -1.005,
-      "three_pa_bias": 2.289,
-      "tov_bias": 0.667,
-      "orb_bias": -1.333
+      "team_pts_bias": -0.574,
+      "home_margin_bias": 1.826,
+      "possessions_bias": 1.623,
+      "pf_bias": 2.863,
+      "fta_bias": -0.892,
+      "three_pa_bias": 2.324,
+      "tov_bias": 0.0,
+      "orb_bias": 0.0
+    },
+    "pure_basketball": {
+      "pure_margin_mae": 12.107,
+      "pure_total_mae": 15.474
+    },
+    "opening_line_benchmark": {
+      "games_with_open": 60,
+      "open_margin_mae": 11.683,
+      "open_total_mae": 12.567,
+      "open_win_acc": 0.6167,
+      "model_ats_open_acc": 0.4906,
+      "model_ats_open_n": 53,
+      "model_ou_open_acc": 0.625,
+      "model_ou_open_n": 56
     },
     "vegas_benchmark": {
-      "games_with_odds": 59,
-      "vegas_margin_mae": 11.398,
-      "vegas_total_mae": 12.415,
-      "vegas_win_acc": 0.661
+      "games_with_odds": 60,
+      "vegas_margin_mae": 11.283,
+      "vegas_total_mae": 12.533,
+      "vegas_win_acc": 0.6667,
+      "model_ats_close_acc": 0.4561,
+      "model_ats_close_n": 57,
+      "model_ou_close_acc": 0.569,
+      "model_ou_close_n": 58
     }
   },
   "param_deltas": {
     "pace_cal_mult": {
-      "old": 0.95609,
-      "new": 0.96244,
-      "delta": 0.00635
+      "old": 0.98167,
+      "new": 0.98891,
+      "delta": 0.00724
     },
     "fg2_cal_offset": {
-      "old": 0.02828,
-      "new": 0.02269,
-      "delta": -0.00559
+      "old": 0.03708,
+      "new": 0.03282,
+      "delta": -0.00426
     },
     "fg3_cal_offset": {
-      "old": 0.02084,
-      "new": 0.01672,
-      "delta": -0.00412
+      "old": 0.02731,
+      "new": 0.02417,
+      "delta": -0.00314
     },
     "three_rate_mult": {
-      "old": 1.05189,
-      "new": 1.07875,
-      "delta": 0.02686
+      "old": 1.1134,
+      "new": 1.14067,
+      "delta": 0.02727
     },
     "foul_cal_mult": {
-      "old": 0.9342,
-      "new": 0.95788,
-      "delta": 0.02368
-    },
-    "tov_cal_mult": {
-      "old": 1.0,
-      "new": 1.02125,
-      "delta": 0.02125
-    },
-    "orb_cal_mult": {
-      "old": 1.0,
-      "new": 0.95,
-      "delta": -0.05
+      "old": 0.94018,
+      "new": 0.96665,
+      "delta": 0.02647
     },
     "home_court_fg_boost": {
-      "old": 0.00268,
-      "new": 0.00439,
-      "delta": 0.00171
+      "old": 0.00591,
+      "new": 0.00735,
+      "delta": 0.00144
     },
     "home_court_def_boost": {
-      "old": 0.00243,
-      "new": 0.00357,
-      "delta": 0.00114
+      "old": 0.00459,
+      "new": 0.00555,
+      "delta": 0.00096
     },
     "defense_impact_weight": {
-      "old": 0.54435,
-      "new": 0.50533,
-      "delta": -0.03902
+      "old": 0.50578,
+      "new": 0.46721,
+      "delta": -0.03857
     },
     "team_residual_weight": {
-      "old": 0.38103,
-      "new": 0.34669,
-      "delta": -0.03434
+      "old": 0.34708,
+      "new": 0.31313,
+      "delta": -0.03395
+    },
+    "market_spread_prior_weight": {
+      "old": 0.74605,
+      "new": 0.74293,
+      "delta": -0.00312
+    },
+    "market_total_prior_weight": {
+      "old": 0.75771,
+      "new": 0.76714,
+      "delta": 0.00943
     }
   }
 }
