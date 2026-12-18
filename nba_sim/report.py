@@ -17,40 +17,84 @@ def generate_pregame_markdown(
 ) -> str:
     """Generate a rich Chinese pre-game simulation & tactical scouting report."""
     lines = [
-        f"# 🏀 NBA 赛前比赛模拟与预测报告 ({game_date})",
-        f"> **模型版本**: `{model_version}` | **场次**: {len(predictions)} 场 | **模拟方式**: 逐回合 5v5 蒙特卡洛引擎",
+        f"# 🏀 NBA 赛前比赛模拟与官方盘口融合预测报告 ({game_date})",
+        f"> **模型版本**: `{model_version}` | **场次**: {len(predictions)} 场 | **模拟方式**: 逐回合 5v5 蒙特卡洛引擎 + NBA 官方合作博彩初盘先验 (DraftKings)",
         "",
-        "## 今日比赛预测总览",
+        "## 今日比赛预测与官方盘口总览",
         "",
-        "| 客队 @ 主队 | 模型预测比分 | 主队胜率 | 模型让分 | 模型总分 | 盘口参考 (让分/总分) | 预计回合 | 裁判尺度 |",
+        "| 客队 @ 主队 | 融合模型比分 (纯篮球) | 主队胜率 | 模型让分/总分 | 官方初盘 (让分/总分) | 即时盘 (让分/总分) | 让分覆盖% / 大分% | 裁判尺度 |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
     ]
     for p in predictions:
         vs = f"{p['away_team']} @ **{p['home_team']}**"
-        score = f"{p['exp_away_score']:.1f} - {p['exp_home_score']:.1f}"
+        pure_h = p.get("pure_exp_home_score")
+        pure_a = p.get("pure_exp_away_score")
+        pure_str = f" ({pure_a:.0f}-{pure_h:.0f})" if (pure_h is not None and pure_a is not None) else ""
+        score = f"**{p['exp_away_score']:.1f}-{p['exp_home_score']:.1f}**{pure_str}"
         wp = f"{p['home_win_prob']*100:.1f}%"
-        margin = f"{p['home_team']} {-p['exp_margin_home']:+.1f}" if p["exp_margin_home"] >= 0 else f"{p['home_team']} {-p['exp_margin_home']:+.1f}"
-        total = f"{p['exp_total']:.1f}"
-        vegas = (
+        model_line = f"{p['home_team']} {-p['exp_margin_home']:+.1f} / {p['exp_total']:.1f}"
+        open_str = (
+            f"{p['open_spread_home']:+.1f} / {p['open_over_under']:.1f}"
+            if (p.get("open_spread_home") is not None and p.get("open_over_under") is not None)
+            else "—"
+        )
+        cur_str = (
             f"{p['vegas_spread_home']:+.1f} / {p['vegas_over_under']:.1f}"
             if (p.get("vegas_spread_home") is not None and p.get("vegas_over_under") is not None)
             else "—"
         )
-        poss = f"{p['exp_possessions']:.1f}"
+        ats_p = p.get("home_cover_open_prob")
+        ou_p = p.get("over_open_prob")
+        edge_str = (
+            f"主盘 {ats_p*100:.0f}% / 大 {ou_p*100:.0f}%"
+            if (ats_p is not None and ou_p is not None)
+            else "—"
+        )
         ref_style = p.get("referee_crew", {}).get("style_summary", "默认")
-        lines.append(f"| {vs} | **{score}** | {wp} | {margin} | {total} | {vegas} | {poss} | {ref_style} |")
+        lines.append(f"| {vs} | {score} | {wp} | {model_line} | {open_str} | {cur_str} | {edge_str} | {ref_style} |")
 
     for p in predictions:
         ht, at = p["home_team"], p["away_team"]
         tm = p.get("tactical_matchup", {})
         ref = p.get("referee_crew", {})
         rep = p.get("representative_game", {})
+        mp = p.get("market_prior_applied") or {}
+        odds_line = "暂无官方盘口"
+        if p.get("open_spread_home") is not None and p.get("open_over_under") is not None:
+            sp_move = (
+                f" → 即时 `{p['vegas_spread_home']:+.1f}`"
+                if (p.get("vegas_spread_home") is not None and p["vegas_spread_home"] != p["open_spread_home"])
+                else ""
+            )
+            ou_move = (
+                f" → 即时 `{p['vegas_over_under']:.1f}`"
+                if (p.get("vegas_over_under") is not None and p["vegas_over_under"] != p["open_over_under"])
+                else ""
+            )
+            ml_txt = (
+                f" | 独赢初盘 `{ht} {p['open_moneyline_home']:+d}` / `{at} {p['open_moneyline_away']:+d}`"
+                if (p.get("open_moneyline_home") is not None and p.get("open_moneyline_away") is not None)
+                else ""
+            )
+            odds_line = (
+                f"{p.get('sportsbook_provider', 'DraftKings')} 初盘让分 `{ht} {p['open_spread_home']:+.1f}`{sp_move} | "
+                f"初盘大小分 `{p['open_over_under']:.1f}`{ou_move}{ml_txt}"
+            )
+            if p.get("home_cover_open_prob") is not None and p.get("over_open_prob") is not None:
+                odds_line += f" | 模拟击穿初盘主让 `{p['home_cover_open_prob']*100:.1f}%` / 大分 `{p['over_open_prob']*100:.1f}%`"
+        pure_note = ""
+        if p.get("pure_exp_home_score") is not None and mp:
+            pure_note = (
+                f" (纯篮球基准 `{at} {p['pure_exp_away_score']:.1f}` - `{ht} {p['pure_exp_home_score']:.1f}`，"
+                f"初盘物理先验: 节奏 `{mp.get('pace_delta', 0):+.2f}`, 主/客投篮 `{mp.get('home_fg_delta', 0)*100:+.2f}%/{mp.get('away_fg_delta', 0)*100:+.2f}%`)"
+            )
         lines.extend([
             "",
             f"---",
             f"## {at} ({TEAM_FULL_NAMES.get(at, at)}) @ {ht} ({TEAM_FULL_NAMES.get(ht, ht)})",
             "",
-            f"- **蒙特卡洛预期 ({p['n_sims']} 次模拟)**: `{at} {p['exp_away_score']:.1f}` - `{ht} {p['exp_home_score']:.1f}` | 主队胜率 **{p['home_win_prob']*100:.1f}%** | 分差标准差 `±{p['margin_std']:.1f}` | 加时概率 `{p['ot_prob']*100:.1f}%`",
+            f"- **蒙特卡洛预期 ({p['n_sims']} 次模拟)**: `{at} {p['exp_away_score']:.1f}` - `{ht} {p['exp_home_score']:.1f}` | 主队胜率 **{p['home_win_prob']*100:.1f}%** | 分差标准差 `±{p['margin_std']:.1f}` | 加时概率 `{p['ot_prob']*100:.1f}%`{pure_note}",
+            f"- **NBA 官方盘口 ({p.get('sportsbook_provider', 'DraftKings')})**: {odds_line}",
             f"- **裁判组**: {', '.join(ref.get('names', [])) or '待公布'} — {ref.get('style_summary', '')} (犯规x{ref.get('foul_rate_mult', 1.0):.2f}, 罚球x{ref.get('fta_rate_mult', 1.0):.2f}, 主哨偏移 {ref.get('home_whistle_bias', 0.0):+.3f})",
             f"- **主帅战术博弈**:",
             f"  - **{ht} 主帅 {tm.get('home_context', {}).get('coach', '')}** ({tm.get('home_context', {}).get('record', '')}, 休息{tm.get('home_context', {}).get('rest_days', 1)}天): {tm.get('home_off_vs_away_def', {}).get('off_style', '')} | 防守: {tm.get('away_off_vs_home_def', {}).get('def_scheme_desc', '')}",
@@ -225,17 +269,26 @@ def generate_dashboard_html(
         const hwp = (g.home_win_prob * 100).toFixed(1);
         const awp = (g.away_win_prob * 100).toFixed(1);
         const spreadTxt = `${{g.home_team}} ${{-g.exp_margin_home >= 0 ? "+" : ""}}${{(-g.exp_margin_home).toFixed(1)}}`;
-        const vegasTxt = (g.vegas_spread_home !== null && g.vegas_spread_home !== undefined)
-          ? `盘口 ${{g.home_team}} ${{g.vegas_spread_home > 0 ? "+" : ""}}${{g.vegas_spread_home}} / O/U ${{g.vegas_over_under}}`
-          : "盘口待定";
+        const openTxt = (g.open_spread_home !== null && g.open_spread_home !== undefined)
+          ? `初盘 ${{g.home_team}} ${{g.open_spread_home > 0 ? "+" : ""}}${{g.open_spread_home}} / ${{g.open_over_under}}`
+          : "初盘待定";
+        const curTxt = (g.vegas_spread_home !== null && g.vegas_spread_home !== undefined)
+          ? `即时 ${{g.vegas_spread_home > 0 ? "+" : ""}}${{g.vegas_spread_home}} / ${{g.vegas_over_under}}`
+          : "";
+        const pureTxt = (g.pure_exp_away_score !== null && g.pure_exp_home_score !== null && g.pure_exp_away_score !== undefined)
+          ? `纯篮球 ${{fmtNum(g.pure_exp_away_score,1)}}-${{fmtNum(g.pure_exp_home_score,1)}}`
+          : "";
+        const edgeTxt = (g.home_cover_open_prob !== null && g.over_open_prob !== null && g.home_cover_open_prob !== undefined)
+          ? `击穿初盘主让 ${{(g.home_cover_open_prob*100).toFixed(0)}}% · 大分 ${{(g.over_open_prob*100).toFixed(0)}}%`
+          : "";
         const hInj = (g.home_injuries || []).filter(i => i.play_prob < 0.9).slice(0, 4).map(i => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">${{i.name}} (${{i.status}})</span>`).join(" ");
         const aInj = (g.away_injuries || []).filter(i => i.play_prob < 0.9).slice(0, 4).map(i => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">${{i.name}} (${{i.status}})</span>`).join(" ");
 
         const card = el("div", "rounded-xl bg-[var(--card)] border border-[var(--border)] p-4 space-y-3.5 hover:border-[var(--primary)] transition-colors");
         card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-mono text-[var(--muted-foreground)]">${{g.date}} · ${{g.n_sims}} 次逐回合模拟</div>
-            <div class="text-xs font-mono text-[var(--muted-foreground)]">${{vegasTxt}}</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">${{g.date}} · ${{g.n_sims}}次模拟 ${{pureTxt ? "· " + pureTxt : ""}}</div>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">${{openTxt}} ${{curTxt ? "→ " + curTxt : ""}}</div>
           </div>
 
           <div class="grid grid-cols-3 items-center gap-2 py-1">
@@ -257,6 +310,8 @@ def generate_dashboard_html(
               <div class="text-xs text-[var(--muted-foreground)] font-mono">胜率 ${{hwp}}%</div>
             </div>
           </div>
+
+          ${{edgeTxt ? `<div class="text-xs font-mono text-center py-1 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">${{g.sportsbook_provider || "DraftKings"}} · ${{edgeTxt}}</div>` : ""}}
 
           <!-- Win prob bar -->
           <div class="w-full h-2.5 rounded-full overflow-hidden flex bg-[var(--background)]">

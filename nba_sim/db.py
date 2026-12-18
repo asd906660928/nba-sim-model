@@ -110,6 +110,10 @@ class SimulationDB:
                     exp_away_3pa REAL,
                     vegas_spread_home REAL,
                     vegas_over_under REAL,
+                    open_spread_home REAL,
+                    open_over_under REAL,
+                    pure_exp_home_score REAL,
+                    pure_exp_away_score REAL,
                     result_json TEXT NOT NULL,
                     PRIMARY KEY (game_id, model_version, run_type)
                 );
@@ -157,6 +161,14 @@ class SimulationDB:
                 );
                 """
             )
+            # Safe schema migration for existing databases
+            existing_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(predictions)").fetchall()
+            }
+            for col in ("open_spread_home", "open_over_under", "pure_exp_home_score", "pure_exp_away_score"):
+                if col not in existing_cols:
+                    conn.execute(f"ALTER TABLE predictions ADD COLUMN {col} REAL")
+
             # Ensure initial v1.0.0 exists
             cur = conn.execute("SELECT COUNT(*) AS c FROM model_versions")
             if cur.fetchone()["c"] == 0:
@@ -357,8 +369,10 @@ class SimulationDB:
                  home_team, away_team, home_win_prob, exp_home_score, exp_away_score,
                  exp_margin_home, exp_total, exp_possessions, exp_home_pf, exp_away_pf,
                  exp_home_fta, exp_away_fta, exp_home_3pa, exp_away_3pa,
-                 vegas_spread_home, vegas_over_under, result_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 vegas_spread_home, vegas_over_under,
+                 open_spread_home, open_over_under, pure_exp_home_score, pure_exp_away_score,
+                 result_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     pred.game_id,
@@ -382,6 +396,10 @@ class SimulationDB:
                     pred.exp_away_3pa,
                     pred.vegas_spread_home,
                     pred.vegas_over_under,
+                    pred.open_spread_home,
+                    pred.open_over_under,
+                    pred.pure_exp_home_score,
+                    pred.pure_exp_away_score,
                     json.dumps(pred.to_dict()),
                 ),
             )

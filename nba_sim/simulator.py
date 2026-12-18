@@ -228,12 +228,18 @@ def simulate_single_game(
     params: Optional[Dict[str, float]] = None,
     seed: Optional[int] = None,
     record_pbp: bool = False,
+    market_prior: Optional[Dict[str, float]] = None,
 ) -> SingleGameSimResult:
     """Run one complete 48-minute (+OT) possession-by-possession 5v5 basketball simulation."""
     rng = random.Random(seed)
     p_cfg = dict(DEFAULT_CALIBRATION_PARAMS)
     if params:
         p_cfg.update(params)
+
+    mp = market_prior or {}
+    mp_pace_delta = float(mp.get("pace_delta", 0.0))
+    mp_fg_home = float(mp.get("home_fg_delta", 0.0))
+    mp_fg_away = float(mp.get("away_fg_delta", 0.0))
 
     # Precompute team-level modifiers
     pace_cal = p_cfg["pace_cal_mult"]
@@ -277,8 +283,9 @@ def simulate_single_game(
     raw_pace = (
         0.5 * (home_team.pace + away_team.pace)
         + 0.5 * (home_team.pace_residual + away_team.pace_residual)
+        + mp_pace_delta
     ) * crew_pace_m * pace_cal
-    raw_pace = _clip(raw_pace, 88.0, 112.0)
+    raw_pace = _clip(raw_pace, 88.0, 113.0)
     # Account for ~11.2% offensive rebound extra shot cycles within possessions
     base_poss_sec = (2880.0 / (2.0 * raw_pace)) / 1.115
 
@@ -699,6 +706,7 @@ def simulate_single_game(
                 alt_delta = -visitor_alt_pen if off_side == 0 else 0.0
                 hca_delta = hca_fg if off_side == 1 else -hca_def
                 cal_delta = fg3_off if is_three else fg2_off
+                market_fg_delta = mp_fg_home if off_side == 1 else mp_fg_away
 
                 make_prob = _clip(
                     base_fg
@@ -713,7 +721,8 @@ def simulate_single_game(
                     + rest_delta
                     + alt_delta
                     + hca_delta
-                    + cal_delta,
+                    + cal_delta
+                    + market_fg_delta,
                     0.12,
                     0.85,
                 )
@@ -964,6 +973,13 @@ def simulate_single_game(
     )
 
 
+def _cover_prob(values: np.ndarray, threshold: float) -> float:
+    """Compute probability of beating a line (pushes count as 0.5)."""
+    wins = float(np.sum(values > threshold))
+    pushes = float(np.sum(values == threshold))
+    return round((wins + 0.5 * pushes) / max(1, len(values)), 4)
+
+
 def run_monte_carlo_game(
     game_id: str,
     game_date: str,
@@ -978,13 +994,25 @@ def run_monte_carlo_game(
     base_seed: int = 42,
     vegas_spread_home: Optional[float] = None,
     vegas_over_under: Optional[float] = None,
+    open_spread_home: Optional[float] = None,
+    open_over_under: Optional[float] = None,
+    open_moneyline_home: Optional[int] = None,
+    open_moneyline_away: Optional[int] = None,
+    moneyline_home: Optional[int] = None,
+    moneyline_away: Optional[int] = None,
+    sportsbook_provider: str = "DraftKings",
+    use_market_prior: bool = True,
     forced_home_starters: Optional[List[str]] = None,
     forced_away_starters: Optional[List[str]] = None,
     forced_home_active: Optional[set[str]] = None,
     forced_away_active: Optional[set[str]] = None,
     include_pbp: bool = True,
 ) -> MonteCarloResult:
-    """Run N possession-by-possession simulations with stochastic Questionable injury sampling."""
+    """Run N possession-by-possession simulations with stochastic injury sampling & optional opening-line Bayesian prior."""
+    p_cfg = dict(DEFAULT_CALIBRATION_PARAMS)
+    if params:
+        p_cfg.update(params)
+
     # Deterministic expected Starting 5 & rotation for display & injury report
     det_home_plan = build_rotation_plan(
         home_roster, home_team.coach, deterministic=True,
@@ -999,6 +1027,65 @@ def run_monte_carlo_game(
     home_uncertain = any(0.001 < p.play_prob < 0.999 for p in home_roster) and forced_home_active is None
     away_uncertain = any(0.001 < p.play_prob < 0.999 for p in away_roster) and forced_away_active is None
 
+    # Resolve opening lines (fallback to current line only if opening line unavailable)
+    eff_open_spread = open_spread_home if open_spread_home is not None else vegas_spread_home
+    eff_open_ou = open_over_under if open_over_under is not None else vegas_over_under
+
+    w_spread = float(p_cfg.get("market_spread_prior_weight", 0.45)) if use_market_prior else 0.0
+    w_total = float(p_cfg.get("market_total_prior_weight", 0.45)) if use_market_prior else 0.0
+
+    # Stage 1: Pure Basketball Pilot Ensemble (measures pure 5v5 expectation before opening-line prior)
+    pure_exp_h: Optional[float] = None
+    pure_exp_a: Optional[float] = None
+    pure_home_wp: Optional[float] = None
+    market_prior: Dict[str, float] = {}
+
+    if use_market_prior and ((eff_open_spread is not None and w_spread > 1e-4) or (eff_open_ou is not None and w_total > 1e-4)):
+        pilot_n = min(40, max(25, n_sims // 2))
+        ph_arr = np.empty(pilot_n, dtype=np.float64)
+        pa_arr = np.empty(pilot_n, dtype=np.float64)
+        for pi in range(pilot_n):
+            ps = base_seed + 104729 + pi * 6151
+            rng_p = random.Random(ps ^ 0x3C3C3C)
+            hp_p = build_rotation_plan(home_roster, home_team.coach, rng=rng_p, deterministic=False) if home_uncertain else det_home_plan
+            ap_p = build_rotation_plan(away_roster, away_team.coach, rng=rng_p, deterministic=False) if away_uncertain else det_away_plan
+            pres = simulate_single_game(
+                home_team, away_team, hp_p, ap_p, ref_crew, params=p_cfg, seed=ps, record_pbp=False, market_prior=None
+            )
+            ph_arr[pi] = pres.home_score
+            pa_arr[pi] = pres.away_score
+
+        pure_exp_h = round(float(np.mean(ph_arr)), 2)
+        pure_exp_a = round(float(np.mean(pa_arr)), 2)
+        pure_home_wp = round(float(np.mean(ph_arr > pa_arr)), 4)
+
+        pure_margin = pure_exp_h - pure_exp_a
+        pure_total = pure_exp_h + pure_exp_a
+
+        half_margin_fg = 0.0
+        if eff_open_spread is not None and w_spread > 0:
+            # Spread convention: negative means home favored -> implied home margin = -open_spread_home
+            margin_gap = (-eff_open_spread) - pure_margin
+            # ~3.2 pts margin shift per +-0.01 symmetric FG% adjustment
+            half_margin_fg = _clip((w_spread * margin_gap) / 320.0, -0.032, 0.032)
+
+        pace_delta = 0.0
+        total_fg = 0.0
+        if eff_open_ou is not None and w_total > 0:
+            total_gap = eff_open_ou - pure_total
+            # Decompose total prior: 45% game tempo (pace), 55% shooting/defensive efficiency
+            pace_delta = _clip((0.45 * w_total * total_gap) / 2.28, -5.5, 5.5)
+            total_fg = _clip((0.55 * w_total * total_gap) / 340.0, -0.025, 0.025)
+
+        market_prior = {
+            "pace_delta": round(pace_delta, 4),
+            "home_fg_delta": round(total_fg + half_margin_fg, 5),
+            "away_fg_delta": round(total_fg - half_margin_fg, 5),
+            "w_spread": round(w_spread, 4),
+            "w_total": round(w_total, 4),
+        }
+
+    # Stage 2: Full Possession-by-Possession Monte Carlo Ensemble (with physical opening-line prior if enabled)
     home_scores = np.empty(n_sims, dtype=np.float64)
     away_scores = np.empty(n_sims, dtype=np.float64)
     poss_arr = np.empty(n_sims, dtype=np.float64)
@@ -1025,7 +1112,8 @@ def run_monte_carlo_game(
             if away_uncertain else det_away_plan
         )
         res = simulate_single_game(
-            home_team, away_team, h_plan, a_plan, ref_crew, params=params, seed=s, record_pbp=False
+            home_team, away_team, h_plan, a_plan, ref_crew,
+            params=p_cfg, seed=s, record_pbp=False, market_prior=market_prior or None,
         )
         home_scores[idx] = res.home_score
         away_scores[idx] = res.away_score
@@ -1076,6 +1164,17 @@ def run_monte_carlo_game(
     exp_total = float(np.mean(totals))
     home_wp = float(np.mean(home_scores > away_scores))
 
+    if pure_exp_h is None:
+        pure_exp_h = round(exp_h, 2)
+        pure_exp_a = round(exp_a, 2)
+        pure_home_wp = round(home_wp, 4)
+
+    # Compute exact Monte Carlo ATS & Over/Under cover probabilities
+    home_cover_open_prob = _cover_prob(margins + eff_open_spread, 0.0) if eff_open_spread is not None else None
+    over_open_prob = _cover_prob(totals, eff_open_ou) if eff_open_ou is not None else None
+    home_cover_cur_prob = _cover_prob(margins + vegas_spread_home, 0.0) if vegas_spread_home is not None else None
+    over_cur_prob = _cover_prob(totals, vegas_over_under) if vegas_over_under is not None else None
+
     # Pick the simulation closest to expected score & expected margin as the Representative Play-by-Play Game!
     rep_dict: Dict[str, Any] = {}
     if include_pbp:
@@ -1084,7 +1183,7 @@ def run_monte_carlo_game(
         rep_seed = sim_seeds[best_idx]
         rep_sim = simulate_single_game(
             home_team, away_team, det_home_plan, det_away_plan, ref_crew,
-            params=params, seed=rep_seed, record_pbp=True,
+            params=p_cfg, seed=rep_seed, record_pbp=True, market_prior=market_prior or None,
         )
         rep_dict = {
             "home_score": rep_sim.home_score,
@@ -1196,8 +1295,23 @@ def run_monte_carlo_game(
         },
         player_projections=player_projections,
         representative_game=rep_dict,
+        pure_exp_home_score=pure_exp_h,
+        pure_exp_away_score=pure_exp_a,
+        pure_home_win_prob=pure_home_wp,
+        sportsbook_provider=sportsbook_provider,
+        open_spread_home=eff_open_spread,
+        open_over_under=eff_open_ou,
+        open_moneyline_home=open_moneyline_home,
+        open_moneyline_away=open_moneyline_away,
         vegas_spread_home=vegas_spread_home,
         vegas_over_under=vegas_over_under,
+        moneyline_home=moneyline_home,
+        moneyline_away=moneyline_away,
+        home_cover_open_prob=home_cover_open_prob,
+        over_open_prob=over_open_prob,
+        home_cover_cur_prob=home_cover_cur_prob,
+        over_cur_prob=over_cur_prob,
+        market_prior_applied=market_prior,
     )
 
 

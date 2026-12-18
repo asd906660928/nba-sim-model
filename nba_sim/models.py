@@ -257,8 +257,15 @@ class ScheduledGame:
     status: str = "STATUS_SCHEDULED"
     home_score: Optional[int] = None
     away_score: Optional[int] = None
-    vegas_spread_home: Optional[float] = None  # Negative means home favored (e.g. -5.5)
-    vegas_over_under: Optional[float] = None
+    sportsbook_provider: str = "DraftKings"
+    open_spread_home: Optional[float] = None   # Opening home spread (negative = home favored)
+    open_over_under: Optional[float] = None    # Opening total points line
+    open_moneyline_home: Optional[int] = None
+    open_moneyline_away: Optional[int] = None
+    vegas_spread_home: Optional[float] = None  # Current/closing home spread
+    vegas_over_under: Optional[float] = None   # Current/closing total points line
+    moneyline_home: Optional[int] = None
+    moneyline_away: Optional[int] = None
     venue: str = ""
     officials: List[str] = field(default_factory=list)
 
@@ -368,8 +375,25 @@ class MonteCarloResult:
     tactical_matchup: Dict[str, Any]
     player_projections: Dict[str, List[Dict[str, Any]]]
     representative_game: Dict[str, Any]
+    # Pure basketball baseline (before opening-line Bayesian prior)
+    pure_exp_home_score: Optional[float] = None
+    pure_exp_away_score: Optional[float] = None
+    pure_home_win_prob: Optional[float] = None
+    # Official NBA sportsbook odds (Opening & Current/Closing) + Market Edge analytics
+    sportsbook_provider: str = "DraftKings"
+    open_spread_home: Optional[float] = None
+    open_over_under: Optional[float] = None
+    open_moneyline_home: Optional[int] = None
+    open_moneyline_away: Optional[int] = None
     vegas_spread_home: Optional[float] = None
     vegas_over_under: Optional[float] = None
+    moneyline_home: Optional[int] = None
+    moneyline_away: Optional[int] = None
+    home_cover_open_prob: Optional[float] = None
+    over_open_prob: Optional[float] = None
+    home_cover_cur_prob: Optional[float] = None
+    over_cur_prob: Optional[float] = None
+    market_prior_applied: Dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

@@ -139,13 +139,30 @@ def cmd_pregame(args: argparse.Namespace) -> None:
             base_seed=int(g.game_id[-6:]) if g.game_id[-6:].isdigit() else 2027,
             vegas_spread_home=g.vegas_spread_home,
             vegas_over_under=g.vegas_over_under,
+            open_spread_home=g.open_spread_home,
+            open_over_under=g.open_over_under,
+            open_moneyline_home=g.open_moneyline_home,
+            open_moneyline_away=g.open_moneyline_away,
+            moneyline_home=g.moneyline_home,
+            moneyline_away=g.moneyline_away,
+            sportsbook_provider=g.sportsbook_provider,
+            use_market_prior=not getattr(args, "pure_only", False),
             include_pbp=True,
         )
         db.save_prediction(mc, run_type="pregame")
         preds_dicts.append(mc.to_dict())
+        open_txt = (
+            f"Open {ht} {mc.open_spread_home:+.1f} / O/U {mc.open_over_under:.1f}"
+            if (mc.open_spread_home is not None and mc.open_over_under is not None)
+            else "Open TBD"
+        )
+        pure_txt = (
+            f"Pure {mc.pure_exp_away_score:.1f}-{mc.pure_exp_home_score:.1f}"
+            if mc.pure_exp_home_score is not None else ""
+        )
         print(
-            f"  {at} @ {ht}: {mc.exp_away_score:.1f} - {mc.exp_home_score:.1f} "
-            f"(Home Win {mc.home_win_prob*100:.1f}% | Total {mc.exp_total:.1f} | Refs: {', '.join(crew.names()) or 'TBD'})"
+            f"  {at} @ {ht}: {mc.exp_away_score:.1f} - {mc.exp_home_score:.1f} ({pure_txt} | {open_txt} | "
+            f"HomeWin {mc.home_win_prob*100:.1f}% | Refs: {', '.join(crew.names()) or 'TBD'})"
         )
 
     # Export Markdown report & JSON snapshot
@@ -282,8 +299,10 @@ def cmd_backtest(args: argparse.Namespace) -> None:
     fetcher = NBADataFetcher()
     world = sync_live_world(db, fetcher, force_refresh=args.force)
 
+    use_mkt = not args.pure_only
+    mode_lbl = "Opening-Line-Informed 5v5 Sim" if use_mkt else "Pure Basketball 5v5 Sim"
     print(
-        f"\n[Backtest] Running {args.days}-day chronological walk-forward simulation & daily calibration "
+        f"\n[Backtest] Running {args.days}-day chronological walk-forward [{mode_lbl}] & daily calibration "
         f"({args.sims} sims/game)..."
     )
     summary = run_walk_forward_backtest(
@@ -293,6 +312,7 @@ def cmd_backtest(args: argparse.Namespace) -> None:
         days=args.days,
         n_sims=args.sims,
         calibrate_daily=not args.no_calibrate,
+        use_market_prior=use_mkt,
     )
     bt_path = REPORTS_DIR / "latest_backtest.json"
     bt_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -300,26 +320,43 @@ def cmd_backtest(args: argparse.Namespace) -> None:
     ov = summary["overall"]
     h1 = summary.get("first_half", {})
     h2 = summary.get("second_half", {})
-    print(f"\n=== Walk-Forward Backtest Complete ({summary['dates'][0]} -> {summary['dates'][-1]}) ===")
+    print(f"\n=== Walk-Forward Backtest Complete ({summary['dates'][0]} -> {summary['dates'][-1]}) [{mode_lbl}] ===")
     print(f"Final calibrated model version: {summary['final_version']}")
     print(
         f"Overall ({ov['eval_games']} games): WinAcc={ov['win_acc']*100:.1f}% | "
         f"ScoreMAE={ov['score_mae']:.2f} | MarginMAE={ov['margin_mae']:.2f} | "
         f"TotalMAE={ov['total_mae']:.2f} | Brier={ov['brier_score']:.4f}"
     )
+    if "pure_basketball" in ov:
+        pb = ov["pure_basketball"]
+        print(
+            f"Pure Basketball Baseline: MarginMAE={pb['pure_margin_mae']:.2f} | TotalMAE={pb['pure_total_mae']:.2f}"
+        )
     if h1 and h2:
         print(
             f"Convergence (1st half -> 2nd half): "
             f"MarginMAE {h1['margin_mae']:.2f} -> {h2['margin_mae']:.2f} | "
             f"TotalMAE {h1['total_mae']:.2f} -> {h2['total_mae']:.2f} | "
-            f"WinAcc {h1['win_acc']*100:.1f}% -> {h2['win_acc']*100:.1f}%"
+            f"WinAcc {h1['win_acc']*100:.1f}% -> {h2['win_acc']*100:.1f}% | "
+            f"Brier {h1['brier_score']:.4f} -> {h2['brier_score']:.4f}"
+        )
+    if "opening_line_benchmark" in ov:
+        ob = ov["opening_line_benchmark"]
+        ats_s = f"{ob['model_ats_open_acc']*100:.1f}% ({ob['model_ats_open_n']}g)" if ob.get("model_ats_open_acc") is not None else "—"
+        ou_s = f"{ob['model_ou_open_acc']*100:.1f}% ({ob['model_ou_open_n']}g)" if ob.get("model_ou_open_acc") is not None else "—"
+        print(
+            f"DraftKings Opening Line ({ob['games_with_open']}g): "
+            f"WinAcc={ob['open_win_acc']*100:.1f}% | MarginMAE={ob['open_margin_mae']:.2f} | "
+            f"TotalMAE={ob['open_total_mae']} | Model ATS vs Open={ats_s} | O/U vs Open={ou_s}"
         )
     if "vegas_benchmark" in ov:
         vb = ov["vegas_benchmark"]
+        ats_c = f"{vb['model_ats_close_acc']*100:.1f}% ({vb['model_ats_close_n']}g)" if vb.get("model_ats_close_acc") is not None else "—"
+        ou_c = f"{vb['model_ou_close_acc']*100:.1f}% ({vb['model_ou_close_n']}g)" if vb.get("model_ou_close_acc") is not None else "—"
         print(
-            f"Vegas Benchmark ({vb['games_with_odds']} games): "
+            f"DraftKings Closing Line ({vb['games_with_odds']}g): "
             f"WinAcc={vb['vegas_win_acc']*100:.1f}% | MarginMAE={vb['vegas_margin_mae']:.2f} | "
-            f"TotalMAE={vb['vegas_total_mae']}"
+            f"TotalMAE={vb['vegas_total_mae']} | Model ATS vs Close={ats_c} | O/U vs Close={ou_c}"
         )
     print(f"Saved backtest summary to {bt_path}")
 
@@ -357,6 +394,11 @@ def cmd_simulate(args: argparse.Namespace) -> None:
         params=params,
         model_version=version,
         n_sims=args.sims,
+        open_spread_home=args.open_spread,
+        open_over_under=args.open_total,
+        vegas_spread_home=args.open_spread,
+        vegas_over_under=args.open_total,
+        use_market_prior=not args.pure_only,
         include_pbp=True,
     )
     print(generate_pregame_markdown(_eastern_today(), version, [mc.to_dict()]))
@@ -385,6 +427,7 @@ def main() -> None:
     p_pre = sub.add_parser("pregame", help="Run daily pre-game simulations & record predictions")
     p_pre.add_argument("--date", type=str, default=None, help="Game date YYYY-MM-DD (default: today US/ET)")
     p_pre.add_argument("--sims", type=int, default=250, help="Monte Carlo simulations per game")
+    p_pre.add_argument("--pure-only", action="store_true", help="Disable opening-line Bayesian prior")
     p_pre.add_argument("--force", action="store_true", help="Bypass HTTP cache")
 
     p_post = sub.add_parser("postgame", help="Fetch actual results, evaluate predictions & calibrate model")
@@ -395,6 +438,7 @@ def main() -> None:
     p_bt.add_argument("--days", type=int, default=10, help="Number of recent game days to backtest")
     p_bt.add_argument("--sims", type=int, default=80, help="Simulations per game during backtest")
     p_bt.add_argument("--no-calibrate", action="store_true", help="Disable daily calibration updates")
+    p_bt.add_argument("--pure-only", action="store_true", help="Disable opening-line Bayesian prior")
     p_bt.add_argument("--force", action="store_true")
 
     p_sim = sub.add_parser("simulate", help="Simulate any specific matchup on demand")
@@ -402,6 +446,9 @@ def main() -> None:
     p_sim.add_argument("--home", required=True, help="Home team abbreviation (e.g. PHI)")
     p_sim.add_argument("--sims", type=int, default=200)
     p_sim.add_argument("--refs", type=str, default="", help="Comma-separated referee names")
+    p_sim.add_argument("--open-spread", type=float, default=None, help="Opening home spread (e.g. -4.5)")
+    p_sim.add_argument("--open-total", type=float, default=None, help="Opening over/under total (e.g. 224.5)")
+    p_sim.add_argument("--pure-only", action="store_true", help="Disable opening-line Bayesian prior")
 
     sub.add_parser("status", help="Show model version, DB counts, and current calibration parameters")
 

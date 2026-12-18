@@ -149,7 +149,57 @@ class TestNBASimulator(unittest.TestCase):
             v, params, res = db.get_latest_model_version()
             self.assertEqual(v, "v1.0.0")
             self.assertIn("pace_cal_mult", params)
+            self.assertIn("market_spread_prior_weight", params)
             self.assertEqual(db.next_version_name(v), "v1.0.1")
+
+    def test_opening_odds_extraction_and_market_prior(self) -> None:
+        from nba_sim.fetcher import extract_sportsbook_odds
+
+        sample_odds = [{
+            "provider": {"name": "DraftKings"},
+            "spread": -7.5,
+            "overUnder": 226.5,
+            "pointSpread": {
+                "home": {"open": {"line": "-5.5", "odds": "-110"}, "close": {"line": "-7.5", "odds": "-115"}},
+            },
+            "total": {
+                "over": {"open": {"line": "o224.5"}, "close": {"line": "o226.5"}},
+            },
+            "moneyline": {
+                "home": {"open": {"odds": "-220"}, "close": {"odds": "-300"}},
+                "away": {"open": {"odds": "+180"}, "close": {"odds": "+245"}},
+            },
+        }]
+        parsed = extract_sportsbook_odds(sample_odds)
+        self.assertEqual(parsed["provider"], "DraftKings")
+        self.assertEqual(parsed["open_spread_home"], -5.5)
+        self.assertEqual(parsed["vegas_spread_home"], -7.5)
+        self.assertEqual(parsed["open_over_under"], 224.5)
+        self.assertEqual(parsed["vegas_over_under"], 226.5)
+        self.assertEqual(parsed["open_moneyline_home"], -220)
+
+        # Verify opening-line prior shifts simulation smoothly toward opening spread & total
+        r_home = _make_roster("BOS", boost=0.0)
+        r_away = _make_roster("MIA", boost=0.0)
+        t_home = TeamProfile(team="BOS", name="Boston Celtics", pace=100.0, coach=CoachTactics("Joe Mazzulla", "BOS"))
+        t_away = TeamProfile(team="MIA", name="Miami Heat", pace=100.0, coach=CoachTactics("Erik Spoelstra", "MIA"))
+        crew = RefereeCrew()
+
+        mc_hi = run_monte_carlo_game(
+            "g_hi", "2026-12-18", t_home, t_away, r_home, r_away, crew, DEFAULT_CALIBRATION_PARAMS,
+            n_sims=40, base_seed=11, open_spread_home=-10.5, open_over_under=238.5,
+            vegas_spread_home=-10.5, vegas_over_under=238.5, use_market_prior=True, include_pbp=False,
+        )
+        mc_lo = run_monte_carlo_game(
+            "g_lo", "2026-12-18", t_home, t_away, r_home, r_away, crew, DEFAULT_CALIBRATION_PARAMS,
+            n_sims=40, base_seed=11, open_spread_home=+8.5, open_over_under=208.5,
+            vegas_spread_home=+8.5, vegas_over_under=208.5, use_market_prior=True, include_pbp=False,
+        )
+        self.assertGreater(mc_hi.exp_margin_home, mc_lo.exp_margin_home)
+        self.assertGreater(mc_hi.exp_total, mc_lo.exp_total)
+        self.assertIsNotNone(mc_hi.pure_exp_home_score)
+        self.assertIsNotNone(mc_hi.home_cover_open_prob)
+        self.assertIsNotNone(mc_hi.over_open_prob)
 
 
 if __name__ == "__main__":

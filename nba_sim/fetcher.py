@@ -348,7 +348,7 @@ class NBADataFetcher:
         return players_stats
 
     def fetch_scoreboard(self, date_str: str, force: bool = False) -> List[ScheduledGame]:
-        """Fetch NBA games for a specific date YYYY-MM-DD (US Eastern slate date)."""
+        """Fetch NBA games for a specific date YYYY-MM-DD (US Eastern slate date) with official opening & current odds."""
         yyyymmdd = date_str.replace("-", "")
         # Short cache for today's live scoreboard; longer for past dates
         today_str = datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d")
@@ -377,16 +377,7 @@ class NBADataFetcher:
             h_score = _safe_int(home_c.get("score")) if completed else None
             a_score = _safe_int(away_c.get("score")) if completed else None
 
-            spread_home: Optional[float] = None
-            over_under: Optional[float] = None
-            odds_list = comp.get("odds", [])
-            if odds_list:
-                o0 = odds_list[0]
-                if o0.get("spread") is not None:
-                    spread_home = _safe_float(o0.get("spread"), None)  # type: ignore
-                if o0.get("overUnder") is not None:
-                    over_under = _safe_float(o0.get("overUnder"), None)  # type: ignore
-
+            odds_info = extract_sportsbook_odds(comp.get("odds", []))
             venue = (comp.get("venue") or {}).get("fullName", "")
             games.append(
                 ScheduledGame(
@@ -398,8 +389,15 @@ class NBADataFetcher:
                     status=status_name,
                     home_score=h_score,
                     away_score=a_score,
-                    vegas_spread_home=spread_home,
-                    vegas_over_under=over_under,
+                    sportsbook_provider=odds_info["provider"],
+                    open_spread_home=odds_info["open_spread_home"],
+                    open_over_under=odds_info["open_over_under"],
+                    open_moneyline_home=odds_info["open_moneyline_home"],
+                    open_moneyline_away=odds_info["open_moneyline_away"],
+                    vegas_spread_home=odds_info["vegas_spread_home"],
+                    vegas_over_under=odds_info["vegas_over_under"],
+                    moneyline_home=odds_info["moneyline_home"],
+                    moneyline_away=odds_info["moneyline_away"],
                     venue=venue,
                 )
             )
@@ -523,8 +521,94 @@ class NBADataFetcher:
         return [r[2] for r in results]
 
 
+def _parse_line_value(raw: Any) -> Optional[float]:
+    """Parse spread or total line string such as '+3.5', '-13.5', 'PK', 'EVEN', 'o213.5', 'u224.5'."""
+    if raw is None:
+        return None
+    s = str(raw).strip().upper()
+    if not s or s in ("--", "OFF", "N/A"):
+        return None
+    if s in ("PK", "EVEN", "EV"):
+        return 0.0
+    if s[0] in ("O", "U") and len(s) > 1:
+        s = s[1:]
+    try:
+        return float(s.replace("+", ""))
+    except ValueError:
+        return None
+
+
+def _parse_american_odds(raw: Any) -> Optional[int]:
+    if raw is None:
+        return None
+    s = str(raw).strip().upper()
+    if not s or s in ("--", "OFF", "N/A"):
+        return None
+    if s in ("EVEN", "EV"):
+        return 100
+    try:
+        return int(float(s.replace("+", "")))
+    except ValueError:
+        return None
+
+
+def extract_sportsbook_odds(odds_list: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Extract official NBA sportsbook (DraftKings/ESPN) opening & current spread, total, and moneyline."""
+    out: Dict[str, Any] = {
+        "provider": "DraftKings",
+        "open_spread_home": None,
+        "open_over_under": None,
+        "open_moneyline_home": None,
+        "open_moneyline_away": None,
+        "vegas_spread_home": None,
+        "vegas_over_under": None,
+        "moneyline_home": None,
+        "moneyline_away": None,
+    }
+    if not odds_list:
+        return out
+    o0 = odds_list[0]
+    prov = (o0.get("provider") or {}).get("name") or (o0.get("provider") or {}).get("displayName")
+    if prov:
+        out["provider"] = str(prov)
+
+    ps_home = (o0.get("pointSpread") or {}).get("home") or {}
+    tot_over = (o0.get("total") or {}).get("over") or {}
+    ml = o0.get("moneyline") or {}
+
+    cur_spread = _parse_line_value((ps_home.get("close") or {}).get("line"))
+    if cur_spread is None and o0.get("spread") is not None:
+        cur_spread = _parse_line_value(o0.get("spread"))
+    open_spread = _parse_line_value((ps_home.get("open") or {}).get("line"))
+
+    cur_ou = _parse_line_value((tot_over.get("close") or {}).get("line"))
+    if cur_ou is None and o0.get("overUnder") is not None:
+        cur_ou = _parse_line_value(o0.get("overUnder"))
+    open_ou = _parse_line_value((tot_over.get("open") or {}).get("line"))
+
+    open_ml_h = _parse_american_odds(((ml.get("home") or {}).get("open") or {}).get("odds"))
+    cur_ml_h = _parse_american_odds(((ml.get("home") or {}).get("close") or {}).get("odds"))
+    if cur_ml_h is None:
+        cur_ml_h = _parse_american_odds((o0.get("homeTeamOdds") or {}).get("moneyLine"))
+
+    open_ml_a = _parse_american_odds(((ml.get("away") or {}).get("open") or {}).get("odds"))
+    cur_ml_a = _parse_american_odds(((ml.get("away") or {}).get("close") or {}).get("odds"))
+    if cur_ml_a is None:
+        cur_ml_a = _parse_american_odds((o0.get("awayTeamOdds") or {}).get("moneyLine"))
+
+    out["open_spread_home"] = open_spread if open_spread is not None else cur_spread
+    out["open_over_under"] = open_ou if open_ou is not None else cur_ou
+    out["open_moneyline_home"] = open_ml_h if open_ml_h is not None else cur_ml_h
+    out["open_moneyline_away"] = open_ml_a if open_ml_a is not None else cur_ml_a
+    out["vegas_spread_home"] = cur_spread
+    out["vegas_over_under"] = cur_ou
+    out["moneyline_home"] = cur_ml_h
+    out["moneyline_away"] = cur_ml_a
+    return out
+
+
 def parse_espn_game_summary(raw: Dict[str, Any], fallback_date: str = "") -> Optional[Dict[str, Any]]:
-    """Parse an ESPN game summary into structured team box, player box, officials, and PBP spatial shots."""
+    """Parse an ESPN game summary into structured team box, player box, officials, odds, and PBP spatial shots."""
     try:
         comp = raw.get("header", {}).get("competitions", [{}])[0]
         if not comp.get("status", {}).get("type", {}).get("completed"):
@@ -565,16 +649,10 @@ def parse_espn_game_summary(raw: Dict[str, Any], fallback_date: str = "") -> Opt
             if o.get("fullName") or o.get("displayName")
         ]
 
-        # Vegas spread / O-U (pickcenter)
-        vegas_spread_home: Optional[float] = None
-        vegas_ou: Optional[float] = None
-        pc = raw.get("pickcenter", [])
-        if pc:
-            p0 = pc[0]
-            if p0.get("spread") is not None:
-                vegas_spread_home = _safe_float(p0.get("spread"), None)  # type: ignore
-            if p0.get("overUnder") is not None:
-                vegas_ou = _safe_float(p0.get("overUnder"), None)  # type: ignore
+        # Official NBA sportsbook opening & closing odds (DraftKings via pickcenter)
+        odds_info = extract_sportsbook_odds(raw.get("pickcenter", []))
+        vegas_spread_home = odds_info["vegas_spread_home"]
+        vegas_ou = odds_info["vegas_over_under"]
 
         # Team boxscore stats
         team_box: Dict[str, Dict[str, float]] = {}
@@ -764,8 +842,15 @@ def parse_espn_game_summary(raw: Dict[str, Any], fallback_date: str = "") -> Opt
             "possessions": round(avg_poss, 2),
             "pace_48": round(pace_48, 2),
             "officials": officials,
+            "sportsbook_provider": odds_info["provider"],
+            "open_spread_home": odds_info["open_spread_home"],
+            "open_over_under": odds_info["open_over_under"],
+            "open_moneyline_home": odds_info["open_moneyline_home"],
+            "open_moneyline_away": odds_info["open_moneyline_away"],
             "vegas_spread_home": vegas_spread_home,
             "vegas_over_under": vegas_ou,
+            "moneyline_home": odds_info["moneyline_home"],
+            "moneyline_away": odds_info["moneyline_away"],
             "team_box": team_box,
             "player_box": player_box,
             "pbp_shots": pbp_shots,

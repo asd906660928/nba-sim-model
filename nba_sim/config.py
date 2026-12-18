@@ -254,6 +254,8 @@ DEFAULT_CALIBRATION_PARAMS: Dict[str, float] = {
     "altitude_penalty": 0.008,      # Visitor stamina/efficiency penalty at high altitude (DEN/UTA)
     "team_residual_weight": 0.65,   # Weight on learned team-level residual Off/Def corrections
     "team_system_weight": 0.45,     # Weight on empirical 5-man team offensive/defensive system efficiency (ORtg/DRtg)
+    "market_spread_prior_weight": 0.45, # Bayesian prior weight on official sportsbook opening spread
+    "market_total_prior_weight": 0.45,  # Bayesian prior weight on official sportsbook opening over/under
     "star_usage_concentration": 1.05,# Slightly boosts primary creators in crunch/normal usage
 }
 
@@ -278,5 +280,7 @@ PARAM_BOUNDS: Dict[str, tuple[float, float]] = {
     "altitude_penalty": (0.000, 0.025),
     "team_residual_weight": (0.00, 1.20),
     "team_system_weight": (0.00, 0.90),
+    "market_spread_prior_weight": (0.00, 0.85),
+    "market_total_prior_weight": (0.00, 0.85),
     "star_usage_concentration": (0.90, 1.25),
 }
