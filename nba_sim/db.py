@@ -425,6 +425,29 @@ class SimulationDB:
                     out.append(dict(r))
             return out
 
+    def get_existing_pregame_prediction(self, game_id: str) -> Optional[Dict[str, Any]]:
+        """Return the best existing pre-game prediction dict (preferring records with opening lines)."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT result_json FROM predictions
+                WHERE game_id = ? AND run_type = 'pregame'
+                ORDER BY (open_spread_home IS NOT NULL) DESC, recorded_at DESC
+                LIMIT 1
+                """,
+                (game_id,),
+            ).fetchone()
+            return json.loads(row["result_json"]) if row else None
+
+    def has_calibrated_date(self, game_date: str) -> bool:
+        """Check whether a calibration run has already been logged for the given game_date."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM calibration_runs WHERE notes LIKE ? OR notes LIKE ? LIMIT 1",
+                (f"%({game_date})%", f"%after {game_date}%"),
+            ).fetchone()
+            return bool(row)
+
     def save_actual_result(self, actual: Dict[str, Any]) -> None:
         with self._connect() as conn:
             conn.execute(

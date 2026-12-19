@@ -2,10 +2,12 @@ name: Daily NBA Simulation & Self-Calibration
 
 on:
   schedule:
-    # Daily Pre-Game Simulation & Recording: 22:30 UTC (17:30 EST / 14:30 PST)
-    - cron: '30 22 * * *'
-    # Daily Post-Game Actuals Sync & Calibration Iteration: 14:30 UTC (09:30 EST / 06:30 PST)
-    - cron: '30 14 * * *'
+    # Daily Post-Game Actuals Sync & Calibration: 11:17 UTC (06:17 EST / 03:17 PST)
+    - cron: '17 11 * * *'
+    # Primary Pre-Game Simulation & Recording: 16:23 UTC (11:23 EST / 08:23 PST, after 09:00 EST ref release)
+    - cron: '23 16 * * *'
+    # Late Pre-Game Injury/Lineup Refresh: 21:11 UTC (16:11 EST / 13:11 PST; started games remain locked)
+    - cron: '11 21 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -70,7 +72,7 @@ jobs:
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             MODE="${{ inputs.mode }}"
-          elif [[ "${{ github.event.schedule }}" == "30 14 * * *" ]]; then
+          elif [[ "${{ github.event.schedule }}" == "17 11 * * *" ]]; then
             MODE="postgame"
           else
             MODE="pregame"

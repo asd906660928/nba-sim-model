@@ -108,6 +108,15 @@ def cmd_pregame(args: argparse.Namespace) -> None:
         ht, at = g.home_team, g.away_team
         if ht not in teams or at not in teams:
             continue
+        if g.status != "STATUS_SCHEDULED" and not getattr(args, "overwrite_started", False):
+            existing = db.get_existing_pregame_prediction(g.game_id)
+            if existing is not None:
+                print(
+                    f"  [Locked] {at} @ {ht} status={g.status}; "
+                    f"preserving pre-tipoff prediction ({existing.get('model_version')})."
+                )
+                preds_dicts.append(existing)
+                continue
         h_team, a_team = teams[ht], teams[at]
 
         h_ctx = sched_ctx.get(ht, {})
@@ -254,6 +263,14 @@ def cmd_postgame(args: argparse.Namespace) -> None:
 
     if not all_matched:
         print("[Post-Game] No matched games available for calibration yet.")
+        return
+
+    if recorded == 0:
+        print(f"[Post-Game] No completed games found for {target_date}; skipping calibration.")
+        return
+
+    if not getattr(args, "force_calibrate", False) and db.has_calibrated_date(target_date):
+        print(f"[Post-Game] Model already calibrated for {target_date}; skipping duplicate version bump.")
         return
 
     version, params, team_res = db.get_latest_model_version()
@@ -428,11 +445,13 @@ def main() -> None:
     p_pre.add_argument("--date", type=str, default=None, help="Game date YYYY-MM-DD (default: today US/ET)")
     p_pre.add_argument("--sims", type=int, default=250, help="Monte Carlo simulations per game")
     p_pre.add_argument("--pure-only", action="store_true", help="Disable opening-line Bayesian prior")
+    p_pre.add_argument("--overwrite-started", action="store_true", help="Re-simulate even if game already started")
     p_pre.add_argument("--force", action="store_true", help="Bypass HTTP cache")
 
     p_post = sub.add_parser("postgame", help="Fetch actual results, evaluate predictions & calibrate model")
     p_post.add_argument("--date", type=str, default=None, help="Completed game date YYYY-MM-DD (default: yesterday US/ET)")
     p_post.add_argument("--lr", type=float, default=0.55, help="Calibration learning rate")
+    p_post.add_argument("--force-calibrate", action="store_true", help="Force calibration even if date already calibrated")
 
     p_bt = sub.add_parser("backtest", help="Run zero-leakage chronological walk-forward backtest + daily calibration")
     p_bt.add_argument("--days", type=int, default=10, help="Number of recent game days to backtest")

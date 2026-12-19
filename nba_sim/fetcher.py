@@ -378,6 +378,10 @@ class NBADataFetcher:
             a_score = _safe_int(away_c.get("score")) if completed else None
 
             odds_info = extract_sportsbook_odds(comp.get("odds", []))
+            if odds_info["open_spread_home"] is None and odds_info["vegas_spread_home"] is None:
+                raw_sum = self.fetch_game_summary_cached(str(ev["id"]), expected_completed=completed)
+                if raw_sum and raw_sum.get("pickcenter"):
+                    odds_info = extract_sportsbook_odds(raw_sum.get("pickcenter", []))
             venue = (comp.get("venue") or {}).get("fullName", "")
             games.append(
                 ScheduledGame(

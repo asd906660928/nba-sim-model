@@ -152,6 +152,49 @@ class TestNBASimulator(unittest.TestCase):
             self.assertIn("market_spread_prior_weight", params)
             self.assertEqual(db.next_version_name(v), "v1.0.1")
 
+    def test_pregame_lock_and_calibration_idempotency(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            db = SimulationDB(Path(td) / "test_lock.db")
+            self.assertIsNone(db.get_existing_pregame_prediction("g_lock"))
+            self.assertFalse(db.has_calibrated_date("2026-12-18"))
+
+            r_home = _make_roster("BOS", boost=0.0)
+            r_away = _make_roster("MIA", boost=0.0)
+            t_home = TeamProfile(team="BOS", name="Boston Celtics", pace=100.0, coach=CoachTactics("Joe Mazzulla", "BOS"))
+            t_away = TeamProfile(team="MIA", name="Miami Heat", pace=100.0, coach=CoachTactics("Erik Spoelstra", "MIA"))
+            crew = RefereeCrew()
+
+            # Save a prediction WITH opening odds first
+            mc_open = run_monte_carlo_game(
+                "g_lock", "2026-12-18", t_home, t_away, r_home, r_away, crew, DEFAULT_CALIBRATION_PARAMS,
+                model_version="v1.0.13", n_sims=20, base_seed=5,
+                open_spread_home=-4.5, open_over_under=222.5,
+                vegas_spread_home=-4.5, vegas_over_under=222.5, use_market_prior=True, include_pbp=False,
+            )
+            db.save_prediction(mc_open, run_type="pregame")
+
+            # Save a later prediction WITHOUT opening odds under a newer version
+            mc_no_open = run_monte_carlo_game(
+                "g_lock", "2026-12-18", t_home, t_away, r_home, r_away, crew, DEFAULT_CALIBRATION_PARAMS,
+                model_version="v1.0.14", n_sims=20, base_seed=5,
+                open_spread_home=None, open_over_under=None,
+                vegas_spread_home=None, vegas_over_under=None, use_market_prior=False, include_pbp=False,
+            )
+            db.save_prediction(mc_no_open, run_type="pregame")
+
+            existing = db.get_existing_pregame_prediction("g_lock")
+            self.assertIsNotNone(existing)
+            self.assertEqual(existing["model_version"], "v1.0.13")
+            self.assertEqual(existing["open_spread_home"], -4.5)
+
+            db.log_calibration_run(
+                from_version="v1.0.13", to_version="v1.0.14", games_evaluated=12,
+                metrics_before={}, bias_summary={}, param_deltas={},
+                notes="Daily post-game calibration (2026-12-18)",
+            )
+            self.assertTrue(db.has_calibrated_date("2026-12-18"))
+            self.assertFalse(db.has_calibrated_date("2026-12-19"))
+
     def test_opening_odds_extraction_and_market_prior(self) -> None:
         from nba_sim.fetcher import extract_sportsbook_odds
 

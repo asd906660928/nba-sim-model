@@ -54,7 +54,7 @@ python3 -m nba_sim.cli simulate --away LAL --home MIN --sims 250 --open-spread -
 python3 -m nba_sim.cli status
 
 # 7. 云端 / 本地自动化每日调度
-# GitHub Actions: .github/workflows/daily_nba_sim.yml (美东 17:30 赛前 / 次日 09:30 赛后)
+# GitHub Actions: .github/workflows/daily_nba_sim.yml (错峰防延迟：赛后 11:17 UTC / 赛前 16:23 & 21:11 UTC，已开赛场次自动锁定)
 ./scripts/daily_runner.sh pregame      # 单次执行赛前流程
 ./scripts/daily_runner.sh postgame     # 单次执行赛后校准流程
 ./scripts/install_cron.sh              # 在支持 cron 的主机上自动注册每日定时任务
