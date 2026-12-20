@@ -8,7 +8,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from .config import DEFAULT_CALIBRATION_PARAMS
+from .config import DEFAULT_CALIBRATION_PARAMS, DEFAULT_LEAGUE_BASELINES, merge_sim_params
+from .fast_sim import run_fast_batch
 from .lineups import POSITIONS, POS_COMPAT, RotationPlan, build_rotation_plan
 from .models import (
     MonteCarloResult,
@@ -229,12 +230,13 @@ def simulate_single_game(
     seed: Optional[int] = None,
     record_pbp: bool = False,
     market_prior: Optional[Dict[str, float]] = None,
+    league_baselines: Optional[Dict[str, float]] = None,
+    use_tactical_matrix: bool = False,
 ) -> SingleGameSimResult:
     """Run one complete 48-minute (+OT) possession-by-possession 5v5 basketball simulation."""
     rng = random.Random(seed)
-    p_cfg = dict(DEFAULT_CALIBRATION_PARAMS)
-    if params:
-        p_cfg.update(params)
+    p_cfg = merge_sim_params(params)
+    lg = league_baselines or DEFAULT_LEAGUE_BASELINES
 
     mp = market_prior or {}
     mp_pace_delta = float(mp.get("pace_delta", 0.0))
@@ -249,8 +251,7 @@ def simulate_single_game(
     foul_cal = p_cfg["foul_cal_mult"]
     tov_cal = p_cfg["tov_cal_mult"]
     orb_cal = p_cfg["orb_cal_mult"]
-    hca_fg = p_cfg["home_court_fg_boost"]
-    hca_def = p_cfg["home_court_def_boost"]
+    hca_boost = p_cfg["home_court_boost"]
     ref_w = p_cfg["referee_effect_weight"]
     tac_w = p_cfg["tactical_matchup_weight"]
     def_w = p_cfg["defense_impact_weight"]
@@ -262,6 +263,10 @@ def simulate_single_game(
     res_w = p_cfg["team_residual_weight"]
     sys_w = p_cfg["team_system_weight"]
     usg_exp = p_cfg["star_usage_concentration"]
+    lg_ortg = float(lg.get("ortg", 111.28))
+    lg_drtg = float(lg.get("drtg", 111.28))
+    lg_opp_efg = float(lg.get("opp_efg", 0.533))
+    lg_tov_pct = float(lg.get("tov_pct", 14.9))
 
     # Referee crew scaled effects
     crew_foul_m = 1.0 + ref_w * (ref_crew.foul_rate_mult - 1.0)
@@ -285,9 +290,8 @@ def simulate_single_game(
         + 0.5 * (home_team.pace_residual + away_team.pace_residual)
         + mp_pace_delta
     ) * crew_pace_m * pace_cal
-    raw_pace = _clip(raw_pace, 88.0, 113.0)
-    # Account for ~11.2% offensive rebound extra shot cycles within possessions
-    base_poss_sec = (2880.0 / (2.0 * raw_pace)) / 1.115
+    raw_pace = _clip(raw_pace, 82.0, 120.0)
+    base_poss_sec = (2880.0 / (2.0 * raw_pace)) / 1.060
 
     # Initialize player box lines, played time, fatigue, fouls
     teams_arr = [away_team, home_team]  # index 0 = away, 1 = home
@@ -464,7 +468,7 @@ def simulate_single_game(
             prev_live_turnover = False
             prev_def_rebound = False
 
-            tac = TACTICAL_MATRIX.get((play_type, active_def_scheme), {})
+            tac = TACTICAL_MATRIX.get((play_type, active_def_scheme), {}) if use_tactical_matrix else {}
 
             # Possession loop (repeats on offensive rebounds or non-bonus fouls)
             cycle_guard = 0
@@ -511,11 +515,11 @@ def simulate_single_game(
                 def_stl_sum = sum(p.stl_rate for p in def_5)
                 # League avg 5-man stl_rate sum ~ 0.074 + team forced-turnover scheme factor
                 stl_pressure = 1.0 + def_w * ((def_stl_sum / 0.074) - 1.0) * 0.42
-                sys_tov_pressure = 1.0 + sys_w * _clip((def_t.opp_tov_pct - 13.5) / 28.0, -0.15, 0.18)
+                sys_tov_pressure = 1.0 + sys_w * _clip((def_t.opp_tov_pct - lg_tov_pct) / 28.0, -0.15, 0.18)
                 tac_tov = 1.0 + tac_w * (tac.get("tov_mult", 1.0) - 1.0)
                 avg_off_fat = sum(fatigue_map[off_side][p.player_id] for p in off_5) / 5.0
                 tov_prob = _clip(
-                    avg_tov * stl_pressure * sys_tov_pressure * tac_tov * tov_cal * (1.0 + 0.14 * avg_off_fat * fat_scale),
+                    avg_tov * 1.08 * stl_pressure * sys_tov_pressure * tac_tov * tov_cal * (1.0 + 0.14 * avg_off_fat * fat_scale),
                     0.04, 0.28,
                 )
                 if rng.random() < tov_prob:
@@ -547,11 +551,11 @@ def simulate_single_game(
                 # 2. Non-shooting defensive foul check (bonus free throws if >=5 team fouls in quarter!)
                 # Home whistle bias: if off_side==1 (home on offense), away defends -> more fouls on away!
                 bias_mult = (1.0 + crew_home_bias) if off_side == 1 else (1.0 - crew_home_bias)
-                def_pf_ratio = (sum(p.pf_rate for p in def_5) / 5.0) / 0.036
+                def_pf_ratio = (sum(p.pf_rate for p in def_5) / 5.0) / 0.0407
                 tac_foul = 1.0 + tac_w * (tac.get("foul_mult", 1.0) - 1.0)
                 non_shoot_foul_prob = _clip(
-                    0.070 * def_pf_ratio * crew_foul_m * bias_mult * tac_foul * foul_cal,
-                    0.020, 0.16,
+                    0.112 * def_pf_ratio * crew_foul_m * bias_mult * tac_foul * foul_cal,
+                    0.020, 0.19,
                 )
                 if rng.random() < non_shoot_foul_prob:
                     fouler = _weighted_choice(def_5, [p.pf_rate for p in def_5], rng)
@@ -626,7 +630,7 @@ def simulate_single_game(
                 # 4. Select Shot Zone (rim, paint, mid, c3, ab3)
                 tac_3m = 1.0 + tac_w * (tac.get("three_freq_mult", 1.0) - 1.0)
                 tac_rm = 1.0 + tac_w * (tac.get("rim_freq_mult", 1.0) - 1.0)
-                t_3_emph = c_off.three_point_emphasis * three_rate_m * tac_3m
+                t_3_emph = c_off.three_point_emphasis * 1.12 * three_rate_m * tac_3m
                 if is_orb_reset:
                     # Putbacks happen much more often at the rim
                     z_weights = [
@@ -675,16 +679,16 @@ def simulate_single_game(
                     # Rim protection comes from top 2 interior defenders + primary defender
                     rim_prot_avg = max(d.rim_protection for d in def_5) * 0.55 + (sum(d.rim_protection for d in def_5) / 5.0) * 0.45
                     def_dbpm_avg = sum(d.dbpm for d in def_5) / 5.0
-                    def_delta = -def_w * ((rim_prot_avg - 72.0) * 0.0022 + def_dbpm_avg * 0.0085)
+                    def_delta = -def_w * ((rim_prot_avg - 80.5) * 0.0022 + def_dbpm_avg * 0.0085)
                 else:
                     perim_avg = defender.perimeter_defense * 0.60 + (sum(d.perimeter_defense for d in def_5) / 5.0) * 0.40
                     def_dbpm_avg = sum(d.dbpm for d in def_5) / 5.0
-                    def_delta = -def_w * ((perim_avg - 74.0) * 0.0018 + def_dbpm_avg * 0.0070)
+                    def_delta = -def_w * ((perim_avg - 76.0) * 0.0018 + def_dbpm_avg * 0.0070)
 
-                # 5-man team offensive & defensive system execution (captures spacing, help rotations & coaching)
+                # 5-man team offensive & defensive system execution (dynamic league baselines!)
                 team_sys_delta = sys_w * (
-                    ((off_t.ortg - 114.5) + (def_t.drtg - 114.5)) * 0.0018
-                    + (def_t.opp_efg_pct - 0.545) * 0.35
+                    ((off_t.ortg - lg_ortg) + (def_t.drtg - lg_drtg)) * 0.0018
+                    + (def_t.opp_efg_pct - lg_opp_efg) * 0.35
                     + (off_t.coach.coach_iq_rating - def_t.coach.coach_iq_rating) * 0.00035
                 )
 
@@ -704,7 +708,7 @@ def simulate_single_game(
                 fat_delta = -0.055 * max(0.0, fat_val - 0.22) * fat_scale - (1.0 - shooter.health_factor) * 0.35
                 rest_delta = -(home_rest_pen if off_side == 1 else away_rest_pen)
                 alt_delta = -visitor_alt_pen if off_side == 0 else 0.0
-                hca_delta = hca_fg if off_side == 1 else -hca_def
+                hca_delta = hca_boost if off_side == 1 else -hca_boost
                 cal_delta = fg3_off if is_three else fg2_off
                 market_fg_delta = mp_fg_home if off_side == 1 else mp_fg_away
 
@@ -728,9 +732,9 @@ def simulate_single_game(
                 )
 
                 # 6. Shooting Foul check (heavily influenced by referee crew + shooter FTr + zone!)
-                base_sf = {"rim": 0.178, "paint": 0.125, "mid": 0.068, "c3": 0.016, "ab3": 0.022}[zone]
+                base_sf = {"rim": 0.172, "paint": 0.121, "mid": 0.066, "c3": 0.015, "ab3": 0.021}[zone]
                 shooter_ftr_m = _clip(shooter.ftr / 0.245, 0.45, 2.25)
-                def_foul_m = _clip(defender.pf_rate / 0.036, 0.60, 1.65)
+                def_foul_m = _clip(defender.pf_rate / 0.0407, 0.60, 1.65)
                 sf_prob = _clip(
                     base_sf * shooter_ftr_m * def_foul_m * crew_foul_m * crew_fta_m * bias_mult * tac_foul * foul_cal,
                     0.005, 0.46,
@@ -801,17 +805,16 @@ def simulate_single_game(
                             prev_def_rebound = True
                     break
 
-                # 7. Normal Field Goal Attempt (with block check)
+                # 7. Normal Field Goal Attempt (blocks attributed on misses — empirical fg_rim already includes blocks!)
                 box_maps[off_side][shooter.player_id].fga += 1
                 if is_three:
                     box_maps[off_side][shooter.player_id].fg3a += 1
 
-                # Shot block check (mainly on rim/paint shots)
                 blk_mult = {"rim": 1.35, "paint": 0.90, "mid": 0.30, "c3": 0.12, "ab3": 0.10}[zone]
-                blk_prob = _clip(sum(d.blk_rate for d in def_5) * 0.65 * blk_mult, 0.002, 0.16)
-                is_blocked = rng.random() < blk_prob
+                blk_prob = _clip(sum(d.blk_rate for d in def_5) * 1.10 * blk_mult, 0.004, 0.25)
 
-                if not is_blocked and rng.random() < make_prob:
+                if rng.random() < make_prob:
+                    is_blocked = False
                     box_maps[off_side][shooter.player_id].fgm += 1
                     if is_three:
                         box_maps[off_side][shooter.player_id].fg3m += 1
@@ -840,7 +843,8 @@ def simulate_single_game(
                         })
                     break
                 else:
-                    # Missed shot (or blocked!)
+                    # Missed shot (attribute block cleanly on missed shot)
+                    is_blocked = rng.random() < blk_prob
                     blocker_name = ""
                     if is_blocked:
                         blocker = _weighted_choice(def_5, [d.blk_rate for d in def_5], rng)
@@ -848,7 +852,7 @@ def simulate_single_game(
                         blocker_name = blocker.name
 
                     # Rebound battle
-                    orb_w = sum(p.orb_rate for p in off_5) * c_off.orb_crash_rate * orb_cal
+                    orb_w = sum(p.orb_rate for p in off_5) * c_off.orb_crash_rate * orb_cal * 0.96
                     drb_w = sum(p.drb_rate for p in def_5)
                     # Long 3PT rebounds bounce slightly more randomly toward offense
                     if is_three:
@@ -980,6 +984,104 @@ def _cover_prob(values: np.ndarray, threshold: float) -> float:
     return round((wins + 0.5 * pushes) / max(1, len(values)), 4)
 
 
+def _run_py_batch(
+    home_team: TeamProfile,
+    away_team: TeamProfile,
+    home_roster: List[PlayerProfile],
+    away_roster: List[PlayerProfile],
+    det_home_plan: RotationPlan,
+    det_away_plan: RotationPlan,
+    ref_crew: RefereeCrew,
+    p_cfg: Dict[str, float],
+    n_sims: int,
+    base_seed: int,
+    home_uncertain: bool,
+    away_uncertain: bool,
+    market_prior: Optional[Dict[str, float]],
+    league_baselines: Dict[str, float],
+    use_tactical_matrix: bool,
+    collect_player_proj: bool = False,
+) -> Tuple[Dict[str, np.ndarray], Dict[str, Dict[str, Dict[str, float]]]]:
+    """Pure Python fallback batch runner (also used for lightweight player-box averaging)."""
+    hs = np.empty(n_sims, dtype=np.float64)
+    as_ = np.empty(n_sims, dtype=np.float64)
+    po = np.empty(n_sims, dtype=np.float64)
+    hpf = np.empty(n_sims, dtype=np.float64)
+    apf = np.empty(n_sims, dtype=np.float64)
+    hfta = np.empty(n_sims, dtype=np.float64)
+    afta = np.empty(n_sims, dtype=np.float64)
+    h3pa = np.empty(n_sims, dtype=np.float64)
+    a3pa = np.empty(n_sims, dtype=np.float64)
+    htov = np.empty(n_sims, dtype=np.float64)
+    atov = np.empty(n_sims, dtype=np.float64)
+    horb = np.empty(n_sims, dtype=np.float64)
+    aorb = np.empty(n_sims, dtype=np.float64)
+    ot = np.empty(n_sims, dtype=np.int32)
+    p_proj: Dict[str, Dict[str, Dict[str, float]]] = {home_team.team: {}, away_team.team: {}}
+
+    for idx in range(n_sims):
+        s = base_seed + idx * 7919
+        rng_inj = random.Random(s ^ 0x5A5A5A)
+        h_plan = build_rotation_plan(home_roster, home_team.coach, rng=rng_inj, deterministic=False) if home_uncertain else det_home_plan
+        a_plan = build_rotation_plan(away_roster, away_team.coach, rng=rng_inj, deterministic=False) if away_uncertain else det_away_plan
+        res = simulate_single_game(
+            home_team, away_team, h_plan, a_plan, ref_crew,
+            params=p_cfg, seed=s, record_pbp=False, market_prior=market_prior,
+            league_baselines=league_baselines, use_tactical_matrix=use_tactical_matrix,
+        )
+        hs[idx] = res.home_score
+        as_[idx] = res.away_score
+        po[idx] = 0.5 * (res.possessions_home + res.possessions_away)
+        hpf[idx] = res.home_stats["pf"]
+        apf[idx] = res.away_stats["pf"]
+        hfta[idx] = res.home_stats["fta"]
+        afta[idx] = res.away_stats["fta"]
+        h3pa[idx] = res.home_stats["fg3a"]
+        a3pa[idx] = res.away_stats["fg3a"]
+        htov[idx] = res.home_stats["tov"]
+        atov[idx] = res.away_stats["tov"]
+        horb[idx] = res.home_stats["orb"]
+        aorb[idx] = res.away_stats["orb"]
+        ot[idx] = 1 if res.overtime_periods > 0 else 0
+
+        if collect_player_proj:
+            for tcode, box in ((home_team.team, res.home_box), (away_team.team, res.away_box)):
+                bucket = p_proj[tcode]
+                for bl in box:
+                    rec = bucket.setdefault(
+                        bl.player_id,
+                        {
+                            "name": bl.name, "pos": bl.position, "is_starter": 0.0,
+                            "apps": 0.0, "min": 0.0, "pts": 0.0, "reb": 0.0, "ast": 0.0,
+                            "stl": 0.0, "blk": 0.0, "tov": 0.0, "pf": 0.0,
+                            "fgm": 0.0, "fga": 0.0, "fg3m": 0.0, "fg3a": 0.0, "ftm": 0.0, "fta": 0.0,
+                        },
+                    )
+                    rec["apps"] += 1.0
+                    rec["is_starter"] += 1.0 if bl.is_starter else 0.0
+                    rec["min"] += bl.seconds / 60.0
+                    rec["pts"] += bl.pts
+                    rec["reb"] += bl.reb
+                    rec["ast"] += bl.ast
+                    rec["stl"] += bl.stl
+                    rec["blk"] += bl.blk
+                    rec["tov"] += bl.tov
+                    rec["pf"] += bl.pf
+                    rec["fgm"] += bl.fgm
+                    rec["fga"] += bl.fga
+                    rec["fg3m"] += bl.fg3m
+                    rec["fg3a"] += bl.fg3a
+                    rec["ftm"] += bl.ftm
+                    rec["fta"] += bl.fta
+
+    return {
+        "home_scores": hs, "away_scores": as_, "poss": po,
+        "home_pf": hpf, "away_pf": apf, "home_fta": hfta, "away_fta": afta,
+        "home_3pa": h3pa, "away_3pa": a3pa, "home_tov": htov, "away_tov": atov,
+        "home_orb": horb, "away_orb": aorb, "ot": ot,
+    }, p_proj
+
+
 def run_monte_carlo_game(
     game_id: str,
     game_date: str,
@@ -990,7 +1092,7 @@ def run_monte_carlo_game(
     ref_crew: RefereeCrew,
     params: Dict[str, float],
     model_version: str = "v1.0.0",
-    n_sims: int = 200,
+    n_sims: int = 4000,
     base_seed: int = 42,
     vegas_spread_home: Optional[float] = None,
     vegas_over_under: Optional[float] = None,
@@ -1007,13 +1109,14 @@ def run_monte_carlo_game(
     forced_home_active: Optional[set[str]] = None,
     forced_away_active: Optional[set[str]] = None,
     include_pbp: bool = True,
+    league_baselines: Optional[Dict[str, float]] = None,
+    use_tactical_matrix: bool = False,
+    pilot_n: Optional[int] = None,
 ) -> MonteCarloResult:
-    """Run N possession-by-possession simulations with stochastic injury sampling & optional opening-line Bayesian prior."""
-    p_cfg = dict(DEFAULT_CALIBRATION_PARAMS)
-    if params:
-        p_cfg.update(params)
+    """High-precision C99 5v5 Monte Carlo engine with 2,000+ pure pilot & iterative market anchoring."""
+    p_cfg = merge_sim_params(params)
+    lg = league_baselines or DEFAULT_LEAGUE_BASELINES
 
-    # Deterministic expected Starting 5 & rotation for display & injury report
     det_home_plan = build_rotation_plan(
         home_roster, home_team.coach, deterministic=True,
         forced_starter_ids=forced_home_starters, forced_active_ids=forced_home_active,
@@ -1023,59 +1126,101 @@ def run_monte_carlo_game(
         forced_starter_ids=forced_away_starters, forced_active_ids=forced_away_active,
     )
 
-    # Check whether either team has uncertain (Questionable/Day-To-Day/Doubtful) players
     home_uncertain = any(0.001 < p.play_prob < 0.999 for p in home_roster) and forced_home_active is None
     away_uncertain = any(0.001 < p.play_prob < 0.999 for p in away_roster) and forced_away_active is None
+    stochastic_inj = bool(home_uncertain or away_uncertain)
 
-    # Resolve opening lines (fallback to current line only if opening line unavailable)
+    def _batch(ns: int, seed: int, mp: Optional[Dict[str, float]] = None) -> Dict[str, np.ndarray]:
+        fast = run_fast_batch(
+            home_team, away_team, home_roster, away_roster, det_home_plan, det_away_plan,
+            ref_crew, p_cfg, ns, seed, market_prior=mp, league_baselines=lg,
+            use_tactical_matrix=use_tactical_matrix, stochastic_injuries=stochastic_inj,
+        )
+        if fast is not None:
+            return fast
+        py_res, _ = _run_py_batch(
+            home_team, away_team, home_roster, away_roster, det_home_plan, det_away_plan,
+            ref_crew, p_cfg, ns, seed, home_uncertain, away_uncertain, mp, lg,
+            use_tactical_matrix=use_tactical_matrix, collect_player_proj=False,
+        )
+        return py_res
+
     eff_open_spread = open_spread_home if open_spread_home is not None else vegas_spread_home
     eff_open_ou = open_over_under if open_over_under is not None else vegas_over_under
+    w_spread = float(p_cfg.get("market_spread_prior_weight", 0.35)) if use_market_prior else 0.0
+    w_total = float(p_cfg.get("market_total_prior_weight", 0.35)) if use_market_prior else 0.0
+    has_market_anchor = bool(
+        use_market_prior and ((eff_open_spread is not None and w_spread > 1e-4) or (eff_open_ou is not None and w_total > 1e-4))
+    )
 
-    w_spread = float(p_cfg.get("market_spread_prior_weight", 0.45)) if use_market_prior else 0.0
-    w_total = float(p_cfg.get("market_total_prior_weight", 0.45)) if use_market_prior else 0.0
+    # Stage 1: Pure Basketball Pilot Ensemble (at least 2,000 sims when C kernel active)
+    if pilot_n is None:
+        pilot_n = max(2000, n_sims // 2) if n_sims >= 200 else n_sims
+    pure_arr = _batch(pilot_n, base_seed + 104729, mp=None)
+    pure_h = pure_arr["home_scores"]
+    pure_a = pure_arr["away_scores"]
+    pure_exp_h = round(float(np.mean(pure_h)), 2)
+    pure_exp_a = round(float(np.mean(pure_a)), 2)
+    pure_home_wp = round(float(np.mean(pure_h > pure_a)), 4)
+    pure_margin = pure_exp_h - pure_exp_a
+    pure_total = pure_exp_h + pure_exp_a
+    pure_poss = round(float(np.mean(pure_arr["poss"])), 2)
+    pure_h_pf = round(float(np.mean(pure_arr["home_pf"])), 2)
+    pure_a_pf = round(float(np.mean(pure_arr["away_pf"])), 2)
+    pure_h_fta = round(float(np.mean(pure_arr["home_fta"])), 2)
+    pure_a_fta = round(float(np.mean(pure_arr["away_fta"])), 2)
+    pure_h_3pa = round(float(np.mean(pure_arr["home_3pa"])), 2)
+    pure_a_3pa = round(float(np.mean(pure_arr["away_3pa"])), 2)
+    pure_h_tov = round(float(np.mean(pure_arr["home_tov"])), 2)
+    pure_a_tov = round(float(np.mean(pure_arr["away_tov"])), 2)
+    pure_h_orb = round(float(np.mean(pure_arr["home_orb"])), 2)
+    pure_a_orb = round(float(np.mean(pure_arr["away_orb"])), 2)
 
-    # Stage 1: Pure Basketball Pilot Ensemble (measures pure 5v5 expectation before opening-line prior)
-    pure_exp_h: Optional[float] = None
-    pure_exp_a: Optional[float] = None
-    pure_home_wp: Optional[float] = None
-    market_prior: Dict[str, float] = {}
+    market_prior: Dict[str, Any] = {}
+    if has_market_anchor:
+        target_margin = (
+            (1.0 - w_spread) * pure_margin + w_spread * (-float(eff_open_spread))
+            if (eff_open_spread is not None and w_spread > 0)
+            else pure_margin
+        )
+        target_total = (
+            (1.0 - w_total) * pure_total + w_total * float(eff_open_ou)
+            if (eff_open_ou is not None and w_total > 0)
+            else pure_total
+        )
 
-    if use_market_prior and ((eff_open_spread is not None and w_spread > 1e-4) or (eff_open_ou is not None and w_total > 1e-4)):
-        pilot_n = min(40, max(25, n_sims // 2))
-        ph_arr = np.empty(pilot_n, dtype=np.float64)
-        pa_arr = np.empty(pilot_n, dtype=np.float64)
-        for pi in range(pilot_n):
-            ps = base_seed + 104729 + pi * 6151
-            rng_p = random.Random(ps ^ 0x3C3C3C)
-            hp_p = build_rotation_plan(home_roster, home_team.coach, rng=rng_p, deterministic=False) if home_uncertain else det_home_plan
-            ap_p = build_rotation_plan(away_roster, away_team.coach, rng=rng_p, deterministic=False) if away_uncertain else det_away_plan
-            pres = simulate_single_game(
-                home_team, away_team, hp_p, ap_p, ref_crew, params=p_cfg, seed=ps, record_pbp=False, market_prior=None
-            )
-            ph_arr[pi] = pres.home_score
-            pa_arr[pi] = pres.away_score
+        # Initial guess from physical sensitivities
+        margin_gap0 = target_margin - pure_margin
+        total_gap0 = target_total - pure_total
+        pace_delta = _clip((0.45 * total_gap0) / 2.24, -12.0, 12.0)
+        total_fg = _clip((0.55 * total_gap0) / 350.0, -0.075, 0.075)
+        half_margin_fg = _clip(margin_gap0 / 320.0, -0.075, 0.075)
 
-        pure_exp_h = round(float(np.mean(ph_arr)), 2)
-        pure_exp_a = round(float(np.mean(pa_arr)), 2)
-        pure_home_wp = round(float(np.mean(ph_arr > pa_arr)), 4)
-
-        pure_margin = pure_exp_h - pure_exp_a
-        pure_total = pure_exp_h + pure_exp_a
-
-        half_margin_fg = 0.0
-        if eff_open_spread is not None and w_spread > 0:
-            # Spread convention: negative means home favored -> implied home margin = -open_spread_home
-            margin_gap = (-eff_open_spread) - pure_margin
-            # ~3.2 pts margin shift per +-0.01 symmetric FG% adjustment
-            half_margin_fg = _clip((w_spread * margin_gap) / 320.0, -0.032, 0.032)
-
-        pace_delta = 0.0
-        total_fg = 0.0
-        if eff_open_ou is not None and w_total > 0:
-            total_gap = eff_open_ou - pure_total
-            # Decompose total prior: 45% game tempo (pace), 55% shooting/defensive efficiency
-            pace_delta = _clip((0.45 * w_total * total_gap) / 2.28, -5.5, 5.5)
-            total_fg = _clip((0.55 * w_total * total_gap) / 340.0, -0.025, 0.025)
+        # Iterative damped root-finding on base_seed until mean margin & total within ±0.25 pts (P0 #4)
+        anchor_n = max(1000, min(1500, n_sims)) if n_sims >= 200 else max(80, n_sims)
+        anchor_seed = base_seed
+        achieved_margin = pure_margin
+        achieved_total = pure_total
+        iters = 0
+        for it in range(1, 15):
+            iters = it
+            cand_mp = {
+                "pace_delta": pace_delta,
+                "home_fg_delta": total_fg + half_margin_fg,
+                "away_fg_delta": total_fg - half_margin_fg,
+            }
+            chk = _batch(anchor_n, anchor_seed, mp=cand_mp)
+            ch_m = float(np.mean(chk["home_scores"] - chk["away_scores"]))
+            ch_t = float(np.mean(chk["home_scores"] + chk["away_scores"]))
+            achieved_margin, achieved_total = ch_m, ch_t
+            err_m = target_margin - ch_m
+            err_t = target_total - ch_t
+            if abs(err_m) <= 0.25 and abs(err_t) <= 0.25:
+                break
+            step_gain = 0.85 if it <= 6 else 0.60
+            pace_delta = _clip(pace_delta + step_gain * (0.40 * err_t) / 2.24, -12.0, 12.0)
+            total_fg = _clip(total_fg + step_gain * (0.60 * err_t) / 350.0, -0.080, 0.080)
+            half_margin_fg = _clip(half_margin_fg + step_gain * err_m / 315.0, -0.080, 0.080)
 
         market_prior = {
             "pace_delta": round(pace_delta, 4),
@@ -1083,79 +1228,39 @@ def run_monte_carlo_game(
             "away_fg_delta": round(total_fg - half_margin_fg, 5),
             "w_spread": round(w_spread, 4),
             "w_total": round(w_total, 4),
+            "target_margin": round(target_margin, 2),
+            "target_total": round(target_total, 2),
+            "achieved_margin": round(achieved_margin, 2),
+            "achieved_total": round(achieved_total, 2),
+            "margin_err": round(achieved_margin - target_margin, 2),
+            "total_err": round(achieved_total - target_total, 2),
+            "iterations": iters,
         }
 
-    # Stage 2: Full Possession-by-Possession Monte Carlo Ensemble (with physical opening-line prior if enabled)
-    home_scores = np.empty(n_sims, dtype=np.float64)
-    away_scores = np.empty(n_sims, dtype=np.float64)
-    poss_arr = np.empty(n_sims, dtype=np.float64)
-    home_pf_arr = np.empty(n_sims, dtype=np.float64)
-    away_pf_arr = np.empty(n_sims, dtype=np.float64)
-    home_fta_arr = np.empty(n_sims, dtype=np.float64)
-    away_fta_arr = np.empty(n_sims, dtype=np.float64)
-    home_3pa_arr = np.empty(n_sims, dtype=np.float64)
-    away_3pa_arr = np.empty(n_sims, dtype=np.float64)
-    ot_count = 0
+    # Stage 2: Main Monte Carlo Ensemble (4,000+ C sims when using default!)
+    if has_market_anchor:
+        main_arr = _batch(n_sims, base_seed, mp=market_prior)
+        # Polish up to 4 times on exact Stage-2 ensemble so reported mean strictly satisfies ±0.30 pts
+        for _ in range(4):
+            em = float(np.mean(main_arr["home_scores"] - main_arr["away_scores"]))
+            et = float(np.mean(main_arr["home_scores"] + main_arr["away_scores"]))
+            err_m = market_prior["target_margin"] - em
+            err_t = market_prior["target_total"] - et
+            if abs(err_m) <= 0.30 and abs(err_t) <= 0.30:
+                break
+            pace_delta = _clip(pace_delta + 0.80 * (0.40 * err_t) / 2.24, -12.0, 12.0)
+            total_fg = _clip(total_fg + 0.80 * (0.60 * err_t) / 350.0, -0.080, 0.080)
+            half_margin_fg = _clip(half_margin_fg + 0.80 * err_m / 315.0, -0.080, 0.080)
+            market_prior["pace_delta"] = round(pace_delta, 4)
+            market_prior["home_fg_delta"] = round(total_fg + half_margin_fg, 5)
+            market_prior["away_fg_delta"] = round(total_fg - half_margin_fg, 5)
+            market_prior["iterations"] += 1
+            main_arr = _batch(n_sims, base_seed, mp=market_prior)
+    else:
+        main_arr = pure_arr if pilot_n == n_sims else _batch(n_sims, base_seed, mp=None)
 
-    # Accumulate player stat projections across all simulations
-    p_proj: Dict[str, Dict[str, Dict[str, float]]] = {home_team.team: {}, away_team.team: {}}
-    sim_seeds = [base_seed + i * 7919 for i in range(n_sims)]
-
-    for idx, s in enumerate(sim_seeds):
-        rng_inj = random.Random(s ^ 0x5A5A5A)
-        h_plan = (
-            build_rotation_plan(home_roster, home_team.coach, rng=rng_inj, deterministic=False)
-            if home_uncertain else det_home_plan
-        )
-        a_plan = (
-            build_rotation_plan(away_roster, away_team.coach, rng=rng_inj, deterministic=False)
-            if away_uncertain else det_away_plan
-        )
-        res = simulate_single_game(
-            home_team, away_team, h_plan, a_plan, ref_crew,
-            params=p_cfg, seed=s, record_pbp=False, market_prior=market_prior or None,
-        )
-        home_scores[idx] = res.home_score
-        away_scores[idx] = res.away_score
-        poss_arr[idx] = 0.5 * (res.possessions_home + res.possessions_away)
-        home_pf_arr[idx] = res.home_stats["pf"]
-        away_pf_arr[idx] = res.away_stats["pf"]
-        home_fta_arr[idx] = res.home_stats["fta"]
-        away_fta_arr[idx] = res.away_stats["fta"]
-        home_3pa_arr[idx] = res.home_stats["fg3a"]
-        away_3pa_arr[idx] = res.away_stats["fg3a"]
-        if res.overtime_periods > 0:
-            ot_count += 1
-
-        for tcode, box in ((home_team.team, res.home_box), (away_team.team, res.away_box)):
-            bucket = p_proj[tcode]
-            for bl in box:
-                rec = bucket.setdefault(
-                    bl.player_id,
-                    {
-                        "name": bl.name, "pos": bl.position, "is_starter": 0.0,
-                        "apps": 0.0, "min": 0.0, "pts": 0.0, "reb": 0.0, "ast": 0.0,
-                        "stl": 0.0, "blk": 0.0, "tov": 0.0, "pf": 0.0,
-                        "fgm": 0.0, "fga": 0.0, "fg3m": 0.0, "fg3a": 0.0, "ftm": 0.0, "fta": 0.0,
-                    },
-                )
-                rec["apps"] += 1.0
-                rec["is_starter"] += 1.0 if bl.is_starter else 0.0
-                rec["min"] += bl.seconds / 60.0
-                rec["pts"] += bl.pts
-                rec["reb"] += bl.reb
-                rec["ast"] += bl.ast
-                rec["stl"] += bl.stl
-                rec["blk"] += bl.blk
-                rec["tov"] += bl.tov
-                rec["pf"] += bl.pf
-                rec["fgm"] += bl.fgm
-                rec["fga"] += bl.fga
-                rec["fg3m"] += bl.fg3m
-                rec["fg3a"] += bl.fg3a
-                rec["ftm"] += bl.ftm
-                rec["fta"] += bl.fta
-
+    home_scores = main_arr["home_scores"]
+    away_scores = main_arr["away_scores"]
     margins = home_scores - away_scores
     totals = home_scores + away_scores
     exp_h = float(np.mean(home_scores))
@@ -1163,27 +1268,39 @@ def run_monte_carlo_game(
     exp_margin = float(np.mean(margins))
     exp_total = float(np.mean(totals))
     home_wp = float(np.mean(home_scores > away_scores))
+    ot_prob = float(np.mean(main_arr["ot"]))
 
-    if pure_exp_h is None:
-        pure_exp_h = round(exp_h, 2)
-        pure_exp_a = round(exp_a, 2)
-        pure_home_wp = round(home_wp, 4)
+    # Update achieved error using final Stage-2 ensemble
+    if has_market_anchor and market_prior:
+        market_prior["achieved_margin"] = round(exp_margin, 2)
+        market_prior["achieved_total"] = round(exp_total, 2)
+        market_prior["margin_err"] = round(exp_margin - market_prior["target_margin"], 2)
+        market_prior["total_err"] = round(exp_total - market_prior["target_total"], 2)
 
-    # Compute exact Monte Carlo ATS & Over/Under cover probabilities
     home_cover_open_prob = _cover_prob(margins + eff_open_spread, 0.0) if eff_open_spread is not None else None
     over_open_prob = _cover_prob(totals, eff_open_ou) if eff_open_ou is not None else None
     home_cover_cur_prob = _cover_prob(margins + vegas_spread_home, 0.0) if vegas_spread_home is not None else None
     over_cur_prob = _cover_prob(totals, vegas_over_under) if vegas_over_under is not None else None
 
-    # Pick the simulation closest to expected score & expected margin as the Representative Play-by-Play Game!
+    # Lightweight Python replay strictly for human-readable PBP & player box averages
     rep_dict: Dict[str, Any] = {}
+    player_projections: Dict[str, List[Dict[str, Any]]] = {}
     if include_pbp:
-        dist = (home_scores - exp_h) ** 2 + (away_scores - exp_a) ** 2 + 1.5 * (margins - exp_margin) ** 2
+        proj_n = min(40, max(16, n_sims))
+        py_arr, p_proj = _run_py_batch(
+            home_team, away_team, home_roster, away_roster, det_home_plan, det_away_plan,
+            ref_crew, p_cfg, proj_n, base_seed + 5003, home_uncertain, away_uncertain,
+            market_prior or None, lg, use_tactical_matrix=use_tactical_matrix, collect_player_proj=True,
+        )
+        py_h, py_a = py_arr["home_scores"], py_arr["away_scores"]
+        py_m = py_h - py_a
+        dist = (py_h - exp_h) ** 2 + (py_a - exp_a) ** 2 + 1.5 * (py_m - exp_margin) ** 2
         best_idx = int(np.argmin(dist))
-        rep_seed = sim_seeds[best_idx]
+        rep_seed = base_seed + 5003 + best_idx * 7919
         rep_sim = simulate_single_game(
             home_team, away_team, det_home_plan, det_away_plan, ref_crew,
             params=p_cfg, seed=rep_seed, record_pbp=True, market_prior=market_prior or None,
+            league_baselines=lg, use_tactical_matrix=use_tactical_matrix,
         )
         rep_dict = {
             "home_score": rep_sim.home_score,
@@ -1199,36 +1316,33 @@ def run_monte_carlo_game(
             "play_by_play_highlights": _extract_key_pbp(rep_sim.play_by_play),
             "total_pbp_events": len(rep_sim.play_by_play),
         }
-
-    # Format averaged player projections (conditional on playing)
-    player_projections: Dict[str, List[Dict[str, Any]]] = {}
-    for tcode in (home_team.team, away_team.team):
-        rows = []
-        for pid, r in p_proj[tcode].items():
-            apps = max(1.0, r["apps"])
-            if apps < n_sims * 0.10:
-                continue
-            rows.append({
-                "player_id": pid,
-                "name": r["name"],
-                "pos": r["pos"],
-                "start_pct": round(100.0 * r["is_starter"] / n_sims, 1),
-                "play_pct": round(100.0 * apps / n_sims, 1),
-                "min": round(r["min"] / apps, 1),
-                "pts": round(r["pts"] / apps, 1),
-                "reb": round(r["reb"] / apps, 1),
-                "ast": round(r["ast"] / apps, 1),
-                "stl": round(r["stl"] / apps, 1),
-                "blk": round(r["blk"] / apps, 1),
-                "tov": round(r["tov"] / apps, 1),
-                "pf": round(r["pf"] / apps, 1),
-                "fg_pct": round(100.0 * r["fgm"] / max(1.0, r["fga"]), 1),
-                "fg3_pct": round(100.0 * r["fg3m"] / max(1.0, r["fg3a"]), 1),
-                "fg3m": round(r["fg3m"] / apps, 1),
-                "fta": round(r["fta"] / apps, 1),
-            })
-        rows.sort(key=lambda x: (-x["start_pct"], -x["min"], -x["pts"]))
-        player_projections[tcode] = rows
+        for tcode in (home_team.team, away_team.team):
+            rows = []
+            for pid, r in p_proj[tcode].items():
+                apps = max(1.0, r["apps"])
+                if apps < proj_n * 0.10:
+                    continue
+                rows.append({
+                    "player_id": pid,
+                    "name": r["name"],
+                    "pos": r["pos"],
+                    "start_pct": round(100.0 * r["is_starter"] / proj_n, 1),
+                    "play_pct": round(100.0 * apps / proj_n, 1),
+                    "min": round(r["min"] / apps, 1),
+                    "pts": round(r["pts"] / apps, 1),
+                    "reb": round(r["reb"] / apps, 1),
+                    "ast": round(r["ast"] / apps, 1),
+                    "stl": round(r["stl"] / apps, 1),
+                    "blk": round(r["blk"] / apps, 1),
+                    "tov": round(r["tov"] / apps, 1),
+                    "pf": round(r["pf"] / apps, 1),
+                    "fg_pct": round(100.0 * r["fgm"] / max(1.0, r["fga"]), 1),
+                    "fg3_pct": round(100.0 * r["fg3m"] / max(1.0, r["fg3a"]), 1),
+                    "fg3m": round(r["fg3m"] / apps, 1),
+                    "fta": round(r["fta"] / apps, 1),
+                })
+            rows.sort(key=lambda x: (-x["start_pct"], -x["min"], -x["pts"]))
+            player_projections[tcode] = rows
 
     def _inj_list(roster: List[PlayerProfile]) -> List[Dict[str, Any]]:
         out = []
@@ -1260,14 +1374,18 @@ def run_monte_carlo_game(
         home_score_p90=round(float(np.percentile(home_scores, 90)), 1),
         away_score_p10=round(float(np.percentile(away_scores, 10)), 1),
         away_score_p90=round(float(np.percentile(away_scores, 90)), 1),
-        ot_prob=round(ot_count / n_sims, 4),
-        exp_possessions=round(float(np.mean(poss_arr)), 2),
-        exp_home_pf=round(float(np.mean(home_pf_arr)), 2),
-        exp_away_pf=round(float(np.mean(away_pf_arr)), 2),
-        exp_home_fta=round(float(np.mean(home_fta_arr)), 2),
-        exp_away_fta=round(float(np.mean(away_fta_arr)), 2),
-        exp_home_3pa=round(float(np.mean(home_3pa_arr)), 2),
-        exp_away_3pa=round(float(np.mean(away_3pa_arr)), 2),
+        ot_prob=round(ot_prob, 4),
+        exp_possessions=round(float(np.mean(main_arr["poss"])), 2),
+        exp_home_pf=round(float(np.mean(main_arr["home_pf"])), 2),
+        exp_away_pf=round(float(np.mean(main_arr["away_pf"])), 2),
+        exp_home_fta=round(float(np.mean(main_arr["home_fta"])), 2),
+        exp_away_fta=round(float(np.mean(main_arr["away_fta"])), 2),
+        exp_home_3pa=round(float(np.mean(main_arr["home_3pa"])), 2),
+        exp_away_3pa=round(float(np.mean(main_arr["away_3pa"])), 2),
+        exp_home_tov=round(float(np.mean(main_arr["home_tov"])), 2),
+        exp_away_tov=round(float(np.mean(main_arr["away_tov"])), 2),
+        exp_home_orb=round(float(np.mean(main_arr["home_orb"])), 2),
+        exp_away_orb=round(float(np.mean(main_arr["away_orb"])), 2),
         home_starters=[p.name for p in det_home_plan.starters],
         away_starters=[p.name for p in det_away_plan.starters],
         home_rotation=det_home_plan.summary_rows(),
@@ -1298,6 +1416,17 @@ def run_monte_carlo_game(
         pure_exp_home_score=pure_exp_h,
         pure_exp_away_score=pure_exp_a,
         pure_home_win_prob=pure_home_wp,
+        pure_exp_possessions=pure_poss,
+        pure_exp_home_pf=pure_h_pf,
+        pure_exp_away_pf=pure_a_pf,
+        pure_exp_home_fta=pure_h_fta,
+        pure_exp_away_fta=pure_a_fta,
+        pure_exp_home_3pa=pure_h_3pa,
+        pure_exp_away_3pa=pure_a_3pa,
+        pure_exp_home_tov=pure_h_tov,
+        pure_exp_away_tov=pure_a_tov,
+        pure_exp_home_orb=pure_h_orb,
+        pure_exp_away_orb=pure_a_orb,
         sportsbook_provider=sportsbook_provider,
         open_spread_home=eff_open_spread,
         open_over_under=eff_open_ou,

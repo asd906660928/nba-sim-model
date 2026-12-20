@@ -6,6 +6,16 @@ __pycache__/
 venv/
 .pytest_cache/
 
+# Compiled C simulation kernel (rebuilt automatically in <0.3s via gcc)
+nba_sim/_sim_core.so
+nba_sim/_sim_core.dylib
+nba_sim/_sim_core.dll
+
+# Binary SQLite database (rebuilt from text ledger under data/ledger/ to keep Git small)
+data/nba_sim.db
+data/nba_sim.db-journal
+data/nba_sim.db-wal
+
 # Raw HTTP & ESPN game summary cache (persisted via GitHub Actions cache instead of git)
 data/cache/
 

@@ -420,7 +420,7 @@ class NBADataFetcher:
         assignments: Dict[Tuple[str, str], List[str]] = {}
         try:
             html = _http_get(NBA_REFEREES_URL, timeout=15)
-            soup = BeautifulSoup(html, "lxml")
+            soup = BeautifulSoup(html, "html.parser")
             for table in soup.find_all("table"):
                 headers = [th.get_text(" ", strip=True).lower() for th in table.find_all("th")]
                 if not any("crew chief" in h for h in headers):
@@ -693,8 +693,9 @@ def parse_espn_game_summary(raw: Dict[str, Any], fallback_date: str = "") -> Opt
         game_minutes = 48.0 + 5.0 * ot_periods
         pace_48 = avg_poss * (48.0 / game_minutes)
 
-        # Player boxscores
+        # Player boxscores + official DNP injury/rest reasons (P2 #13)
         player_box: List[Dict[str, Any]] = []
+        dnp_out_ids: List[Dict[str, Any]] = []
         for bp in raw.get("boxscore", {}).get("players", []):
             code = normalize_team(bp["team"]["abbreviation"])
             if not bp.get("statistics"):
@@ -702,7 +703,18 @@ def parse_espn_game_summary(raw: Dict[str, Any], fallback_date: str = "") -> Opt
             stat_block = bp["statistics"][0]
             keys = stat_block.get("names", [])
             for ath in stat_block.get("athletes", []):
+                a_info = ath.get("athlete", {})
                 if ath.get("didNotPlay"):
+                    reason = str(ath.get("reason") or "").strip()
+                    reason_up = reason.upper()
+                    # Distinguish real injury/illness/rest/suspension from healthy DNP-CD
+                    if reason_up and "COACH" not in reason_up and "DECISION" not in reason_up:
+                        dnp_out_ids.append({
+                            "espn_id": str(a_info.get("id", "")),
+                            "name": a_info.get("displayName", ""),
+                            "team": code,
+                            "reason": reason,
+                        })
                     continue
                 vals = ath.get("stats", [])
                 if not vals:
@@ -714,7 +726,6 @@ def parse_espn_game_summary(raw: Dict[str, Any], fallback_date: str = "") -> Opt
                 fgm, fga = _parse_made_att(row.get("FG", "0-0"))
                 fg3m, fg3a = _parse_made_att(row.get("3PT", "0-0"))
                 ftm, fta = _parse_made_att(row.get("FT", "0-0"))
-                a_info = ath.get("athlete", {})
                 player_box.append(
                     {
                         "espn_id": str(a_info.get("id", "")),
@@ -857,6 +868,7 @@ def parse_espn_game_summary(raw: Dict[str, Any], fallback_date: str = "") -> Opt
             "moneyline_away": odds_info["moneyline_away"],
             "team_box": team_box,
             "player_box": player_box,
+            "dnp_out": dnp_out_ids,
             "pbp_shots": pbp_shots,
             "pbp_team_zones": pbp_team_zones,
             "shooting_fouls": shooting_fouls_total,

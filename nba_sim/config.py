@@ -232,55 +232,93 @@ def normalize_player_name(name: str | None) -> str:
     return PLAYER_NAME_ALIASES.get(out, out)
 
 
-# Default physical & statistical calibration parameters (version 1.0)
-# Every parameter is directly updated by the daily post-game calibration engine.
+# Default 10 core calibrated global parameters (P1 #7: <= 10 free parameters).
+# Every parameter in DEFAULT_CALIBRATION_PARAMS is updated strictly from PURE-model residuals
+# (market weights updated via ridge-regularized OLS vs pure baseline & opening lines).
 DEFAULT_CALIBRATION_PARAMS: Dict[str, float] = {
-    "pace_cal_mult": 1.00,          # Scales possession duration to match NBA avg pace (~99.5 poss/48m)
-    "fg2_cal_offset": 0.000,        # Additive calibration offset on 2PT make probability
-    "fg3_cal_offset": 0.000,        # Additive calibration offset on 3PT make probability
-    "three_rate_mult": 1.00,        # Scales 3PA attempt rate relative to 2PA
-    "foul_cal_mult": 1.00,          # Scales shooting & non-shooting foul frequency
-    "tov_cal_mult": 1.00,           # Scales turnover frequency
-    "orb_cal_mult": 1.00,           # Scales offensive rebound capture probability
-    "home_court_fg_boost": 0.011,   # Home team shooting/execution advantage (~2.6-3.0 pts total HCA)
-    "home_court_def_boost": 0.008,  # Home team defensive energy advantage
-    "referee_effect_weight": 0.85,  # Strength of referee crew whistle/FTA/home bias modifiers
-    "tactical_matchup_weight": 0.80,# Strength of coach/scheme offensive vs defensive matchup interactions
-    "defense_impact_weight": 0.85,  # Strength of on-court 5-man defense vs shooter efficiency
-    "playmaking_boost_weight": 0.70,# Strength of teammate playmaking assisting shot quality
-    "recent_form_weight": 0.55,     # Weight on L5/L10 player recent form deviation
-    "fatigue_penalty_scale": 1.00,  # Scale of in-game stamina & B2B fatigue degradation
-    "b2b_penalty": 0.014,           # Shooting/defense efficiency penalty on 0 days rest (back-to-back)
-    "altitude_penalty": 0.008,      # Visitor stamina/efficiency penalty at high altitude (DEN/UTA)
-    "team_residual_weight": 0.65,   # Weight on learned team-level residual Off/Def corrections
-    "team_system_weight": 0.45,     # Weight on empirical 5-man team offensive/defensive system efficiency (ORtg/DRtg)
-    "market_spread_prior_weight": 0.45, # Bayesian prior weight on official sportsbook opening spread
-    "market_total_prior_weight": 0.45,  # Bayesian prior weight on official sportsbook opening over/under
-    "star_usage_concentration": 1.05,# Slightly boosts primary creators in crunch/normal usage
+    "pace_cal_mult": 1.000,               # Scales possession duration to match NBA avg pace
+    "fg2_cal_offset": 0.000,              # Additive calibration offset on 2PT make probability
+    "fg3_cal_offset": 0.000,              # Additive calibration offset on 3PT make probability
+    "three_rate_mult": 1.000,             # Scales 3PA attempt rate relative to 2PA
+    "foul_cal_mult": 1.000,               # Scales shooting & non-shooting foul frequency
+    "tov_cal_mult": 1.000,                # Scales turnover frequency
+    "orb_cal_mult": 1.000,                # Scales offensive rebound capture probability
+    "home_court_boost": 0.008,            # Unified HCA (home FG boost + away def drag)
+    "market_spread_prior_weight": 0.350,  # Reset to 0.35 prior to re-learn after fixing pure total bias
+    "market_total_prior_weight": 0.350,   # Reset to 0.35 prior to re-learn after fixing pure total bias
 }
 
-# Safe bounds for calibration updates so optimization stays physically grounded
+# Safe physical bounds for the 10 calibrated global parameters
 PARAM_BOUNDS: Dict[str, tuple[float, float]] = {
-    "pace_cal_mult": (0.86, 1.16),
-    "fg2_cal_offset": (-0.06, 0.06),
-    "fg3_cal_offset": (-0.05, 0.05),
-    "three_rate_mult": (0.85, 1.18),
-    "foul_cal_mult": (0.75, 1.30),
-    "tov_cal_mult": (0.78, 1.25),
-    "orb_cal_mult": (0.75, 1.30),
-    "home_court_fg_boost": (-0.005, 0.030),
-    "home_court_def_boost": (-0.005, 0.025),
-    "referee_effect_weight": (0.20, 1.50),
-    "tactical_matchup_weight": (0.25, 1.40),
-    "defense_impact_weight": (0.30, 1.50),
-    "playmaking_boost_weight": (0.25, 1.30),
-    "recent_form_weight": (0.10, 1.20),
-    "fatigue_penalty_scale": (0.40, 1.60),
-    "b2b_penalty": (0.000, 0.035),
-    "altitude_penalty": (0.000, 0.025),
-    "team_residual_weight": (0.00, 1.20),
-    "team_system_weight": (0.00, 0.90),
-    "market_spread_prior_weight": (0.00, 0.85),
-    "market_total_prior_weight": (0.00, 0.85),
-    "star_usage_concentration": (0.90, 1.25),
+    "pace_cal_mult": (0.88, 1.12),
+    "fg2_cal_offset": (-0.05, 0.05),
+    "fg3_cal_offset": (-0.04, 0.04),
+    "three_rate_mult": (0.88, 1.15),
+    "foul_cal_mult": (0.80, 1.20),
+    "tov_cal_mult": (0.82, 1.20),
+    "orb_cal_mult": (0.80, 1.20),
+    "home_court_boost": (0.000, 0.025),
+    "market_spread_prior_weight": (0.00, 0.80),
+    "market_total_prior_weight": (0.00, 0.80),
 }
+
+# Fixed structural constants (not drifted daily by calibrator, preventing overfitting / identifiability drift)
+FIXED_SIM_CONSTANTS: Dict[str, float] = {
+    "referee_effect_weight": 0.85,
+    "tactical_matchup_weight": 0.80,
+    "defense_impact_weight": 0.55,
+    "playmaking_boost_weight": 0.70,
+    "recent_form_weight": 0.55,
+    "fatigue_penalty_scale": 1.00,
+    "b2b_penalty": 0.014,
+    "altitude_penalty": 0.008,
+    "team_residual_weight": 0.35,
+    "team_system_weight": 0.35,
+    "star_usage_concentration": 1.05,
+}
+
+# Default 2026-27 empirical league baseline constants (overridden dynamically from completed games)
+DEFAULT_LEAGUE_BASELINES: Dict[str, float] = {
+    "pts_per_team": 112.18,
+    "poss": 100.81,
+    "pace": 100.81,
+    "ortg": 111.28,
+    "drtg": 111.28,
+    "opp_efg": 0.533,
+    "pf": 21.25,
+    "fta": 23.90,
+    "tov": 15.03,
+    "orb": 11.81,
+    "three_pa": 37.40,
+}
+
+LEDGER_DIR = DATA_DIR / "ledger"
+
+
+def merge_sim_params(cal_params: Dict[str, float] | None = None) -> Dict[str, float]:
+    """Combine fixed structural constants + calibrated parameters + legacy compatibility aliases."""
+    merged = dict(FIXED_SIM_CONSTANTS)
+    merged.update(DEFAULT_CALIBRATION_PARAMS)
+    if cal_params:
+        for k, v in cal_params.items():
+            if k in DEFAULT_CALIBRATION_PARAMS or k in FIXED_SIM_CONSTANTS:
+                merged[k] = float(v)
+        # Support legacy split HCA keys if loading an old v1.0.x snapshot
+        if "home_court_boost" not in cal_params and ("home_court_fg_boost" in cal_params or "home_court_def_boost" in cal_params):
+            merged["home_court_boost"] = 0.5 * (
+                float(cal_params.get("home_court_fg_boost", 0.008))
+                + float(cal_params.get("home_court_def_boost", 0.008))
+            )
+    return merged
+
+
+def sanitize_calibrated_params(raw_params: Dict[str, float] | None = None) -> Dict[str, float]:
+    """Return strictly the 10 calibrated parameters clipped inside PARAM_BOUNDS."""
+    out = dict(DEFAULT_CALIBRATION_PARAMS)
+    if raw_params:
+        for k in DEFAULT_CALIBRATION_PARAMS:
+            if k in raw_params:
+                lo, hi = PARAM_BOUNDS[k]
+                out[k] = round(max(lo, min(hi, float(raw_params[k]))), 5)
+    return out
+

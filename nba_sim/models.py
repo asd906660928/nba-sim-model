@@ -379,6 +379,23 @@ class MonteCarloResult:
     pure_exp_home_score: Optional[float] = None
     pure_exp_away_score: Optional[float] = None
     pure_home_win_prob: Optional[float] = None
+    # Ensemble expected turnovers & offensive rebounds (eliminates representative-game sampling noise)
+    exp_home_tov: Optional[float] = None
+    exp_away_tov: Optional[float] = None
+    exp_home_orb: Optional[float] = None
+    exp_away_orb: Optional[float] = None
+    # Pure basketball ensemble process diagnostics (for unbiased physical calibration)
+    pure_exp_possessions: Optional[float] = None
+    pure_exp_home_pf: Optional[float] = None
+    pure_exp_away_pf: Optional[float] = None
+    pure_exp_home_fta: Optional[float] = None
+    pure_exp_away_fta: Optional[float] = None
+    pure_exp_home_3pa: Optional[float] = None
+    pure_exp_away_3pa: Optional[float] = None
+    pure_exp_home_tov: Optional[float] = None
+    pure_exp_away_tov: Optional[float] = None
+    pure_exp_home_orb: Optional[float] = None
+    pure_exp_away_orb: Optional[float] = None
     # Official NBA sportsbook odds (Opening & Current/Closing) + Market Edge analytics
     sportsbook_provider: str = "DraftKings"
     open_spread_home: Optional[float] = None
@@ -393,7 +410,7 @@ class MonteCarloResult:
     over_open_prob: Optional[float] = None
     home_cover_cur_prob: Optional[float] = None
     over_cur_prob: Optional[float] = None
-    market_prior_applied: Dict[str, float] = field(default_factory=dict)
+    market_prior_applied: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

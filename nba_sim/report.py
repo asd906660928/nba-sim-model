@@ -14,17 +14,39 @@ def generate_pregame_markdown(
     game_date: str,
     model_version: str,
     predictions: List[Dict[str, Any]],
+    boundary_alerts: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     """Generate a rich Chinese pre-game simulation & tactical scouting report."""
+    # Check pure model total bias vs opening lines for transparent warning banner (P1 #11)
+    bias_diffs = [
+        (p["pure_exp_home_score"] + p["pure_exp_away_score"]) - p["open_over_under"]
+        for p in predictions
+        if p.get("pure_exp_home_score") is not None and p.get("pure_exp_away_score") is not None and p.get("open_over_under") is not None
+    ]
+    avg_pure_bias = (sum(bias_diffs) / len(bias_diffs)) if bias_diffs else 0.0
+
     lines = [
         f"# 🏀 NBA 赛前比赛模拟与官方盘口融合预测报告 ({game_date})",
-        f"> **模型版本**: `{model_version}` | **场次**: {len(predictions)} 场 | **模拟方式**: 逐回合 5v5 蒙特卡洛引擎 + NBA 官方合作博彩初盘先验 (DraftKings)",
+        f"> **模型版本**: `{model_version}` | **场次**: {len(predictions)} 场 | **模拟方式**: C99 逐回合 5v5 蒙特卡洛引擎（纯基准≥2000次，主模拟默认4000次）+ 官方初盘迭代锚定",
+        "> **免责声明**：本报告中的所有盘口数据（DraftKings）仅用于模型评估与对照基准，**不构成任何投注建议**。",
+    ]
+    if bias_diffs and abs(avg_pure_bias) >= 3.0:
+        lines.append(
+            f"> ⚠️ **偏差提示**：当日纯模型总分相对官方初盘均值偏差 `{avg_pure_bias:+.2f}` 分（总分存在已知偏差，解读大分%/让分覆盖%请谨慎；请结合校准日志核查）。"
+        )
+    if boundary_alerts:
+        alert_txt = ", ".join(
+            f"`{a['param']}={a['value']}`（连续{a['streak']}天贴近{a['side']}边界 `{a['bound']}`）"
+            for a in boundary_alerts
+        )
+        lines.append(f"> ⚠️ **参数贴边报警（需优先排查结构问题）**：{alert_txt}")
+    lines.extend([
         "",
         "## 今日比赛预测与官方盘口总览",
         "",
         "| 客队 @ 主队 | 融合模型比分 (纯篮球) | 主队胜率 | 模型让分/总分 | 官方初盘 (让分/总分) | 即时盘 (让分/总分) | 让分覆盖% / 大分% | 裁判尺度 |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
-    ]
+    ])
     for p in predictions:
         vs = f"{p['away_team']} @ **{p['home_team']}**"
         pure_h = p.get("pure_exp_home_score")
@@ -84,9 +106,14 @@ def generate_pregame_markdown(
                 odds_line += f" | 模拟击穿初盘主让 `{p['home_cover_open_prob']*100:.1f}%` / 大分 `{p['over_open_prob']*100:.1f}%`"
         pure_note = ""
         if p.get("pure_exp_home_score") is not None and mp:
+            anc_txt = ""
+            if mp.get("target_margin") is not None:
+                anc_txt = (
+                    f", 迭代锚定 {mp.get('iterations', 0)}轮 误差 分差`{mp.get('margin_err', 0):+.2f}`/总分`{mp.get('total_err', 0):+.2f}`"
+                )
             pure_note = (
                 f" (纯篮球基准 `{at} {p['pure_exp_away_score']:.1f}` - `{ht} {p['pure_exp_home_score']:.1f}`，"
-                f"初盘物理先验: 节奏 `{mp.get('pace_delta', 0):+.2f}`, 主/客投篮 `{mp.get('home_fg_delta', 0)*100:+.2f}%/{mp.get('away_fg_delta', 0)*100:+.2f}%`)"
+                f"初盘先验: 节奏 `{mp.get('pace_delta', 0):+.2f}`, 主/客投篮 `{mp.get('home_fg_delta', 0)*100:+.2f}%/{mp.get('away_fg_delta', 0)*100:+.2f}%`{anc_txt})"
             )
         lines.extend([
             "",
@@ -95,7 +122,7 @@ def generate_pregame_markdown(
             "",
             f"- **蒙特卡洛预期 ({p['n_sims']} 次模拟)**: `{at} {p['exp_away_score']:.1f}` - `{ht} {p['exp_home_score']:.1f}` | 主队胜率 **{p['home_win_prob']*100:.1f}%** | 分差标准差 `±{p['margin_std']:.1f}` | 加时概率 `{p['ot_prob']*100:.1f}%`{pure_note}",
             f"- **NBA 官方盘口 ({p.get('sportsbook_provider', 'DraftKings')})**: {odds_line}",
-            f"- **裁判组**: {', '.join(ref.get('names', [])) or '待公布'} — {ref.get('style_summary', '')} (犯规x{ref.get('foul_rate_mult', 1.0):.2f}, 罚球x{ref.get('fta_rate_mult', 1.0):.2f}, 主哨偏移 {ref.get('home_whistle_bias', 0.0):+.3f})",
+            f"- **裁判组 (Ridge 去球队效应)**: {', '.join(ref.get('names', [])) or '待公布'} — {ref.get('style_summary', '')} (犯规x{ref.get('foul_rate_mult', 1.0):.2f}, 罚球x{ref.get('fta_rate_mult', 1.0):.2f}, 主哨偏移 {ref.get('home_whistle_bias', 0.0):+.3f})",
             f"- **主帅战术博弈**:",
             f"  - **{ht} 主帅 {tm.get('home_context', {}).get('coach', '')}** ({tm.get('home_context', {}).get('record', '')}, 休息{tm.get('home_context', {}).get('rest_days', 1)}天): {tm.get('home_off_vs_away_def', {}).get('off_style', '')} | 防守: {tm.get('away_off_vs_home_def', {}).get('def_scheme_desc', '')}",
             f"  - **{at} 主帅 {tm.get('away_context', {}).get('coach', '')}** ({tm.get('away_context', {}).get('record', '')}, 休息{tm.get('away_context', {}).get('rest_days', 1)}天, 旅途{tm.get('away_context', {}).get('travel_miles', 0):.0f}英里): {tm.get('away_off_vs_home_def', {}).get('off_style', '')} | 防守: {tm.get('home_off_vs_away_def', {}).get('def_scheme_desc', '')}",

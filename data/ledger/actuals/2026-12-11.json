@@ -1,0 +1,25 @@
+[
+ {
+  "away_3pa": 36,
+  "away_fta": 14,
+  "away_orb": 5,
+  "away_pf": 19,
+  "away_score": 84,
+  "away_team": "SAS",
+  "away_tov": 12,
+  "boxscore_json": "{\"home\": {\"pts\": 94, \"fgm\": 34, \"fga\": 98, \"fg3m\": 15, \"fg3a\": 47, \"ftm\": 11, \"fta\": 14, \"orb\": 17, \"drb\": 36, \"reb\": 53, \"ast\": 22, \"stl\": 5, \"blk\": 3, \"tov\": 5, \"pf\": 19, \"points_in_paint\": 30, \"fast_break_points\": 8, \"turnover_points\": 11, \"poss\": 92.16}, \"away\": {\"pts\": 84, \"fgm\": 32, \"fga\": 79, \"fg3m\": 11, \"fg3a\": 36, \"ftm\": 9, \"fta\": 14, \"orb\": 5, \"drb\": 42, \"reb\": 47, \"ast\": 24, \"stl\": 1, \"blk\": 4, \"tov\": 12, \"pf\": 19, \"points_in_paint\": 30, \"fast_break_points\": 19, \"turnover_points\": 12, \"poss\": 92.16}}",
+  "game_date": "2026-12-11",
+  "game_id": "401909456",
+  "home_3pa": 47,
+  "home_fta": 14,
+  "home_orb": 17,
+  "home_pf": 19,
+  "home_score": 94,
+  "home_team": "BOS",
+  "home_tov": 5,
+  "home_won": 1,
+  "officials_json": "[\"Zach Zarba\", \"Gediminas Petraitis\", \"John Butler\"]",
+  "possessions": 92.16,
+  "recorded_at": "2026-12-18T16:10:05Z"
+ }
+]

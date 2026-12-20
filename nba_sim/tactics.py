@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
+
 from .config import (
     CANONICAL_TEAMS,
+    DEFAULT_LEAGUE_BASELINES,
     TEAM_ALTITUDE_FT,
     TEAM_FULL_NAMES,
     normalize_player_name,
@@ -335,11 +338,61 @@ def _clip(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+def compute_league_baselines(
+    completed_games: List[Dict[str, Any]], as_of_date: Optional[str] = None
+) -> Dict[str, float]:
+    """Compute real 48-min normalized league baselines strictly from completed games before `as_of_date`."""
+    games_used = [
+        g for g in completed_games
+        if (not as_of_date or g["game_date"] < as_of_date) and g.get("team_box")
+    ]
+    if not games_used:
+        return dict(DEFAULT_LEAGUE_BASELINES)
+    pts_l, poss_l, pace_l, efg_l, pf_l, fta_l, tov_l, orb_l, pa3_l = [], [], [], [], [], [], [], [], []
+    for g in games_used:
+        ot = g.get("overtime_periods", 0)
+        sc48 = 48.0 / (48.0 + 5.0 * ot)
+        tb = g["team_box"]
+        for code in (g["home_team"], g["away_team"]):
+            if code not in tb:
+                continue
+            m = tb[code]
+            fga = max(1.0, float(m["fga"]))
+            pts_l.append(float(m["pts"]) * sc48)
+            poss_l.append(float(m["poss"]) * sc48)
+            pace_l.append(float(g["pace_48"]))
+            efg_l.append((float(m["fgm"]) + 0.5 * float(m["fg3m"])) / fga)
+            pf_l.append(float(m["pf"]) * sc48)
+            fta_l.append(float(m["fta"]) * sc48)
+            tov_l.append(float(m["tov"]) * sc48)
+            orb_l.append(float(m["orb"]) * sc48)
+            pa3_l.append(float(m["fg3a"]) * sc48)
+    if not pts_l:
+        return dict(DEFAULT_LEAGUE_BASELINES)
+    avg_pts = float(np.mean(pts_l))
+    avg_poss = float(np.mean(poss_l))
+    ortg = 100.0 * avg_pts / max(1.0, avg_poss)
+    return {
+        "pts_per_team": round(avg_pts, 3),
+        "poss": round(avg_poss, 3),
+        "pace": round(float(np.mean(pace_l)), 3),
+        "ortg": round(ortg, 3),
+        "drtg": round(ortg, 3),
+        "opp_efg": round(float(np.mean(efg_l)), 4),
+        "pf": round(float(np.mean(pf_l)), 3),
+        "fta": round(float(np.mean(fta_l)), 3),
+        "tov": round(float(np.mean(tov_l)), 3),
+        "orb": round(float(np.mean(orb_l)), 3),
+        "three_pa": round(float(np.mean(pa3_l)), 3),
+    }
+
+
 def build_team_profiles(
     teams_meta: Dict[str, Dict[str, Any]],
     completed_games: List[Dict[str, Any]],
     team_residuals: Optional[Dict[str, Dict[str, float]]] = None,
     as_of_date: Optional[str] = None,
+    use_coach_blueprints: bool = False,
 ) -> Dict[str, TeamProfile]:
     """Compute empirical 2026-27 tactical profiles + head coach blueprints for all 30 NBA teams."""
     team_residuals = team_residuals or {}
@@ -410,33 +463,33 @@ def build_team_profiles(
         fga = max(100.0, s["fga"])
         opp_fga = max(100.0, s["opp_fga"])
 
-        pace = s["pace_sum"] / g_cnt if s["g"] > 0 else 99.5
-        ortg = 100.0 * s["pts"] / poss if s["g"] > 0 else 114.5
-        drtg = 100.0 * s["opp_pts"] / poss if s["g"] > 0 else 114.5
-        efg = (s["fgm"] + 0.5 * s["fg3m"]) / fga if s["g"] > 0 else 0.545
-        opp_efg = (s["opp_fgm"] + 0.5 * s["opp_fg3m"]) / opp_fga if s["g"] > 0 else 0.545
-        tov_pct = 100.0 * s["tov"] / poss if s["g"] > 0 else 13.5
-        opp_tov_pct = 100.0 * s["opp_tov"] / poss if s["g"] > 0 else 13.5
+        pace = s["pace_sum"] / g_cnt if s["g"] > 0 else 100.8
+        ortg = 100.0 * s["pts"] / poss if s["g"] > 0 else 111.3
+        drtg = 100.0 * s["opp_pts"] / poss if s["g"] > 0 else 111.3
+        efg = (s["fgm"] + 0.5 * s["fg3m"]) / fga if s["g"] > 0 else 0.533
+        opp_efg = (s["opp_fgm"] + 0.5 * s["opp_fg3m"]) / opp_fga if s["g"] > 0 else 0.533
+        tov_pct = 100.0 * s["tov"] / poss if s["g"] > 0 else 14.9
+        opp_tov_pct = 100.0 * s["opp_tov"] / poss if s["g"] > 0 else 14.9
         orb_pct = 100.0 * s["orb"] / max(1.0, s["orb"] + s["opp_drb"]) if s["g"] > 0 else 25.0
         drb_pct = 100.0 * s["drb"] / max(1.0, s["drb"] + s["opp_orb"]) if s["g"] > 0 else 75.0
-        ftr = s["fta"] / fga if s["g"] > 0 else 0.250
-        opp_ftr = s["opp_fta"] / opp_fga if s["g"] > 0 else 0.250
-        three_par = s["fg3a"] / fga if s["g"] > 0 else 0.415
+        ftr = s["fta"] / fga if s["g"] > 0 else 0.270
+        opp_ftr = s["opp_fta"] / opp_fga if s["g"] > 0 else 0.270
+        three_par = s["fg3a"] / fga if s["g"] > 0 else 0.425
         ast_pct = 100.0 * s["ast"] / max(1.0, s["fgm"]) if s["g"] > 0 else 63.0
         fbp_per_100 = 100.0 * s["fbp"] / poss if s["g"] > 0 else 14.5
         pip_per_100 = 100.0 * s["pip"] / poss if s["g"] > 0 else 48.0
         opp_pip_per_100 = 100.0 * s["opp_pip"] / poss if s["g"] > 0 else 48.0
-        opp_3par = s["opp_fg3a"] / opp_fga if s["g"] > 0 else 0.415
+        opp_3par = s["opp_fg3a"] / opp_fga if s["g"] > 0 else 0.425
 
         coach_name = meta.get("coach", "Head Coach") or "Head Coach"
         cnorm = normalize_player_name(coach_name)
-        bp = COACH_BLUEPRINTS.get(cnorm)
+        bp = COACH_BLUEPRINTS.get(cnorm) if use_coach_blueprints else None
 
         # Data-driven tactical inference (blended with coach blueprint when known!)
-        emp_trans = _clip(0.15 + (fbp_per_100 - 14.5) * 0.012 + (pace - 99.5) * 0.006, 0.09, 0.25)
+        emp_trans = _clip(0.15 + (fbp_per_100 - 14.5) * 0.012 + (pace - 100.8) * 0.006, 0.09, 0.25)
         emp_motion = _clip(0.20 + (ast_pct - 63.0) * 0.010, 0.12, 0.34)
-        emp_drive_kick = _clip(0.20 + (three_par - 0.415) * 0.65, 0.13, 0.30)
-        emp_post = _clip(0.07 + (pip_per_100 - 48.5) * 0.008 - (three_par - 0.415) * 0.25, 0.03, 0.18)
+        emp_drive_kick = _clip(0.20 + (three_par - 0.425) * 0.65, 0.13, 0.30)
+        emp_post = _clip(0.07 + (pip_per_100 - 48.5) * 0.008 - (three_par - 0.425) * 0.25, 0.03, 0.18)
         emp_iso = _clip(0.11 - (ast_pct - 63.0) * 0.007, 0.05, 0.18)
         emp_pnr = max(0.14, 1.0 - (emp_trans + emp_motion + emp_drive_kick + emp_post + emp_iso))
 
@@ -607,10 +660,10 @@ def compute_tactical_matchup(off_team: TeamProfile, def_team: TeamProfile) -> Di
     }
 
 
-def build_referee_profiles(
+def build_referee_profiles_legacy(
     completed_games: List[Dict[str, Any]], as_of_date: Optional[str] = None
 ) -> Dict[str, RefereeProfile]:
-    """Compute Empirical-Bayes shrunk officiating profiles for all active NBA referees from real 2026-27 games."""
+    """Legacy raw-average Empirical-Bayes referee profiles (kept for P1 #8 benchmark comparison)."""
     games_used = [
         g for g in completed_games
         if (not as_of_date or g["game_date"] < as_of_date) and g.get("officials")
@@ -618,14 +671,7 @@ def build_referee_profiles(
     if not games_used:
         return {}
 
-    # Compute league-wide baseline averages across the dataset
-    lg_pf = []
-    lg_fta = []
-    lg_pace = []
-    lg_pts = []
-    lg_home_pf_diff = []
-    lg_home_fta_diff = []
-
+    lg_pf, lg_fta, lg_pace, lg_pts, lg_home_pf_diff, lg_home_fta_diff = [], [], [], [], [], []
     ref_acc: Dict[str, Dict[str, Any]] = {}
 
     for g in games_used:
@@ -634,7 +680,6 @@ def build_referee_profiles(
         if ht not in tb or at not in tb:
             continue
         h, a = tb[ht], tb[at]
-        # Normalize to 48-minute regulation equivalent so OT games don't bias foul/FTA counts
         scale_48 = 48.0 / (48.0 + 5.0 * g.get("overtime_periods", 0))
         tot_pf = (h["pf"] + a["pf"]) * scale_48
         tot_fta = (h["fta"] + a["fta"]) * scale_48
@@ -682,7 +727,6 @@ def build_referee_profiles(
     mean_h_fta_diff = sum(lg_home_fta_diff) / len(lg_home_fta_diff)
 
     profiles: Dict[str, RefereeProfile] = {}
-    # Shrinkage prior k=14 games so 1-3 game sample doesn't create extreme multipliers
     k_shrink = 14.0
 
     for norm, r in ref_acc.items():
@@ -700,50 +744,199 @@ def build_referee_profiles(
         fta_rel = fta_avg - mean_fta
         pace_rel = pace_avg - mean_pace
         pts_rel = pts_avg - mean_pts
-        h_pf_diff_rel = h_pf_diff - mean_h_pf_diff      # negative => fewer home fouls => favors home
-        h_fta_diff_rel = h_fta_diff - mean_h_fta_diff   # positive => more home FTAs => favors home
+        h_pf_diff_rel = h_pf_diff - mean_h_pf_diff
+        h_fta_diff_rel = h_fta_diff - mean_h_fta_diff
 
-        # Convert shrunk relative stats into bounded simulation multipliers
         foul_mult = _clip(1.0 + w * (pf_rel / max(25.0, mean_pf)), 0.86, 1.16)
         fta_mult = _clip(1.0 + w * (fta_rel / max(25.0, mean_fta)), 0.85, 1.18)
         pace_mult = _clip(1.0 + w * (pace_rel / max(80.0, mean_pace)) * 0.70, 0.965, 1.035)
-        # Positive home_whistle_bias = favors home team (reduces home foul prob, increases away foul prob)
         home_bias_raw = (-h_pf_diff_rel / 18.0 + h_fta_diff_rel / 26.0) * 0.5
         home_bias = _clip(w * home_bias_raw, -0.075, 0.075)
 
-        if foul_mult >= 1.045:
-            style = "紧哨/高罚球 (Tight Whistle)"
-        elif foul_mult <= 0.955:
-            style = "宽松/鼓励对抗 (Physical Whistle)"
-        elif home_bias >= 0.025:
-            style = "主队偏哨倾向 (Home-Leaning)"
-        elif home_bias <= -0.025:
-            style = "严控主队/客队友好 (Road-Friendly)"
-        elif pace_mult >= 1.012:
-            style = "快节奏流畅型 (Fast Flow)"
-        else:
-            style = "尺度均衡型 (Balanced)"
-
-        profiles[norm] = RefereeProfile(
-            name=r["name"],
-            norm_name=norm,
-            games=g_n,
-            pf_per_g=round(pf_avg, 2),
-            pf_rel=round(pf_rel, 2),
-            fta_per_g=round(fta_avg, 2),
-            fta_rel=round(fta_rel, 2),
-            fga_rel=round(pace_rel, 2),
-            pts_rel=round(pts_rel, 2),
-            home_win_pct=round(home_win, 3),
-            home_pf_diff_rel=round(h_pf_diff_rel, 2),
-            home_fta_diff_rel=round(h_fta_diff_rel, 2),
-            foul_rate_mult=round(foul_mult, 4),
-            fta_rate_mult=round(fta_mult, 4),
-            pace_mult=round(pace_mult, 4),
-            home_whistle_bias=round(home_bias, 4),
-            style_label=style,
+        profiles[norm] = _build_ref_obj(
+            r["name"], norm, g_n, pf_avg, pf_rel, fta_avg, fta_rel, pace_rel, pts_rel,
+            home_win, h_pf_diff_rel, h_fta_diff_rel, foul_mult, fta_mult, pace_mult, home_bias,
         )
+    return profiles
 
+
+def _build_ref_obj(
+    name: str, norm: str, g_n: int, pf_avg: float, pf_rel: float, fta_avg: float, fta_rel: float,
+    pace_rel: float, pts_rel: float, home_win: float, h_pf_diff_rel: float, h_fta_diff_rel: float,
+    foul_mult: float, fta_mult: float, pace_mult: float, home_bias: float,
+) -> RefereeProfile:
+    if foul_mult >= 1.045:
+        style = "紧哨/高罚球 (Tight Whistle)"
+    elif foul_mult <= 0.955:
+        style = "宽松/鼓励对抗 (Physical Whistle)"
+    elif home_bias >= 0.025:
+        style = "主队偏哨倾向 (Home-Leaning)"
+    elif home_bias <= -0.025:
+        style = "严控主队/客队友好 (Road-Friendly)"
+    elif pace_mult >= 1.012:
+        style = "快节奏流畅型 (Fast Flow)"
+    else:
+        style = "尺度均衡型 (Balanced)"
+    return RefereeProfile(
+        name=name, norm_name=norm, games=g_n,
+        pf_per_g=round(pf_avg, 2), pf_rel=round(pf_rel, 2),
+        fta_per_g=round(fta_avg, 2), fta_rel=round(fta_rel, 2),
+        fga_rel=round(pace_rel, 2), pts_rel=round(pts_rel, 2),
+        home_win_pct=round(home_win, 3),
+        home_pf_diff_rel=round(h_pf_diff_rel, 2),
+        home_fta_diff_rel=round(h_fta_diff_rel, 2),
+        foul_rate_mult=round(foul_mult, 4),
+        fta_rate_mult=round(fta_mult, 4),
+        pace_mult=round(pace_mult, 4),
+        home_whistle_bias=round(home_bias, 4),
+        style_label=style,
+    )
+
+
+def _ridge_solve(X: np.ndarray, y: np.ndarray, pen_diag: np.ndarray) -> np.ndarray:
+    """Solve (X^T X + diag(pen_diag)) beta = X^T y via pure NumPy (zero scipy)."""
+    A = X.T @ X
+    A[np.diag_indices_from(A)] += pen_diag
+    b = X.T @ y
+    return np.linalg.solve(A, b)
+
+
+def build_referee_profiles(
+    completed_games: List[Dict[str, Any]],
+    as_of_date: Optional[str] = None,
+    lambda_team: float = 25.0,
+    lambda_ref: float = 70.0,
+) -> Dict[str, RefereeProfile]:
+    """Ridge-regression referee profiles separating home team, away team, and 3-referee effects (P1 #8)."""
+    games_used = [
+        g for g in completed_games
+        if (not as_of_date or g["game_date"] < as_of_date) and g.get("officials") and g.get("team_box")
+    ]
+    if len(games_used) < 25:
+        return build_referee_profiles_legacy(completed_games, as_of_date=as_of_date)
+
+    team_idx = {c: i for i, c in enumerate(CANONICAL_TEAMS)}
+    ref_names_display: Dict[str, str] = {}
+    ref_acc: Dict[str, Dict[str, float]] = {}
+
+    valid_games: List[Dict[str, Any]] = []
+    for g in games_used:
+        ht, at = g["home_team"], g["away_team"]
+        if ht not in team_idx or at not in team_idx or ht not in g["team_box"] or at not in g["team_box"]:
+            continue
+        valid_games.append(g)
+        for raw_name in g["officials"][:3]:
+            norm = normalize_player_name(raw_name)
+            if not norm:
+                continue
+            ref_names_display.setdefault(norm, raw_name)
+            ref_acc.setdefault(norm, {"g": 0.0, "pf": 0.0, "fta": 0.0, "pts": 0.0, "home_w": 0.0})
+
+    if len(valid_games) < 25 or not ref_names_display:
+        return build_referee_profiles_legacy(completed_games, as_of_date=as_of_date)
+
+    ref_list = sorted(ref_names_display.keys())
+    ref_idx = {rn: i for i, rn in enumerate(ref_list)}
+    n_t = len(CANONICAL_TEAMS)
+    n_r = len(ref_list)
+    n_g = len(valid_games)
+
+    # Design matrix columns: [intercept (1), home_team (30), away_team (30), ref_indicators (R)]
+    # Symmetric encoding for total outcomes (team indicator = +1 for both home & away -> team foul tendency)
+    # Antisymmetric encoding for home-away diff outcomes (+1 home, -1 away -> home/away team tendency)
+    X_sym = np.zeros((n_g, 1 + n_t + n_r), dtype=np.float64)
+    X_diff = np.zeros((n_g, 1 + n_t + n_r), dtype=np.float64)
+    y_pf = np.zeros(n_g, dtype=np.float64)
+    y_fta = np.zeros(n_g, dtype=np.float64)
+    y_pace = np.zeros(n_g, dtype=np.float64)
+    y_hpf_diff = np.zeros(n_g, dtype=np.float64)
+    y_hfta_diff = np.zeros(n_g, dtype=np.float64)
+    y_pts = np.zeros(n_g, dtype=np.float64)
+
+    for gi, g in enumerate(valid_games):
+        ht, at = g["home_team"], g["away_team"]
+        h, a = g["team_box"][ht], g["team_box"][at]
+        sc48 = 48.0 / (48.0 + 5.0 * g.get("overtime_periods", 0))
+        tot_pf = (h["pf"] + a["pf"]) * sc48
+        tot_fta = (h["fta"] + a["fta"]) * sc48
+        tot_pts = (h["pts"] + a["pts"]) * sc48
+        pace = float(g["pace_48"])
+        h_pf_d = (h["pf"] - a["pf"]) * sc48
+        h_fta_d = (h["fta"] - a["fta"]) * sc48
+        hw = 1.0 if h["pts"] > a["pts"] else 0.0
+
+        y_pf[gi] = tot_pf
+        y_fta[gi] = tot_fta
+        y_pace[gi] = pace
+        y_hpf_diff[gi] = h_pf_d
+        y_hfta_diff[gi] = h_fta_d
+        y_pts[gi] = tot_pts
+
+        X_sym[gi, 0] = 1.0
+        X_sym[gi, 1 + team_idx[ht]] += 1.0
+        X_sym[gi, 1 + team_idx[at]] += 1.0
+
+        X_diff[gi, 0] = 1.0
+        X_diff[gi, 1 + team_idx[ht]] += 1.0
+        X_diff[gi, 1 + team_idx[at]] -= 1.0
+
+        for raw_name in g["officials"][:3]:
+            norm = normalize_player_name(raw_name)
+            if norm in ref_idx:
+                col = 1 + n_t + ref_idx[norm]
+                X_sym[gi, col] = 1.0
+                X_diff[gi, col] = 1.0
+                ra = ref_acc[norm]
+                ra["g"] += 1.0
+                ra["pf"] += tot_pf
+                ra["fta"] += tot_fta
+                ra["pts"] += tot_pts
+                ra["home_w"] += hw
+
+    pen = np.zeros(1 + n_t + n_r, dtype=np.float64)
+    pen[0] = 1e-6  # unpenalized intercept
+    pen[1 : 1 + n_t] = lambda_team
+    pen[1 + n_t :] = lambda_ref
+
+    b_pf = _ridge_solve(X_sym, y_pf, pen)
+    b_fta = _ridge_solve(X_sym, y_fta, pen)
+    b_pace = _ridge_solve(X_sym, y_pace, pen)
+    b_pts = _ridge_solve(X_sym, y_pts, pen)
+    b_hpf_d = _ridge_solve(X_diff, y_hpf_diff, pen)
+    b_hfta_d = _ridge_solve(X_diff, y_hfta_diff, pen)
+
+    mean_pf = float(np.mean(y_pf))
+    mean_fta = float(np.mean(y_fta))
+    mean_pace = float(np.mean(y_pace))
+    mean_pts = float(np.mean(y_pts))
+
+    profiles: Dict[str, RefereeProfile] = {}
+    for norm in ref_list:
+        idx = 1 + n_t + ref_idx[norm]
+        ra = ref_acc[norm]
+        g_n = int(ra["g"])
+        # Because each game has 3 refs, per-ref additive effect corresponds directly to crew share
+        pf_rel = float(b_pf[idx]) * 3.0
+        fta_rel = float(b_fta[idx]) * 3.0
+        pace_rel = float(b_pace[idx]) * 3.0
+        pts_rel = float(b_pts[idx]) * 3.0
+        h_pf_d_rel = float(b_hpf_d[idx]) * 3.0
+        h_fta_d_rel = float(b_hfta_d[idx]) * 3.0
+
+        foul_mult = _clip(1.0 + pf_rel / max(25.0, mean_pf), 0.86, 1.16)
+        fta_mult = _clip(1.0 + fta_rel / max(25.0, mean_fta), 0.85, 1.18)
+        pace_mult = _clip(1.0 + (pace_rel / max(80.0, mean_pace)) * 0.70, 0.965, 1.035)
+        home_bias = _clip(0.5 * (-h_pf_d_rel / 18.0 + h_fta_d_rel / 26.0), -0.075, 0.075)
+        home_win = (ra["home_w"] + 7.0 * 0.55) / (g_n + 7.0)
+
+        profiles[norm] = _build_ref_obj(
+            ref_names_display[norm], norm, g_n,
+            ra["pf"] / max(1, g_n), pf_rel,
+            ra["fta"] / max(1, g_n), fta_rel,
+            pace_rel, pts_rel,
+            home_win, h_pf_d_rel, h_fta_d_rel,
+            foul_mult, fta_mult, pace_mult, home_bias,
+        )
     return profiles
 
 

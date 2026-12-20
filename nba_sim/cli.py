@@ -1,4 +1,4 @@
-"""Command-line interface for NBA simulation, daily pre-game recording, post-game calibration, and backtesting."""
+"""Command-line interface for NBA simulation, dynamic ET scheduling, calibration & isolated backtesting."""
 
 from __future__ import annotations
 
@@ -6,15 +6,16 @@ import argparse
 import json
 import sys
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .calibrator import (
     calibrate_model_parameters,
     evaluate_matched_games,
+    evaluate_referee_models,
+    run_ablation_study,
     run_walk_forward_backtest,
 )
-from .config import REPORTS_DIR, normalize_team
+from .config import DEFAULT_CALIBRATION_PARAMS, REPORTS_DIR, normalize_team
 from .db import SimulationDB
 from .fetcher import (
     NBADataFetcher,
@@ -24,16 +25,22 @@ from .fetcher import (
 )
 from .ratings import build_all_player_profiles
 from .report import generate_dashboard_html, generate_pregame_markdown
+from .scheduler import ET_TZ, decide_actions
 from .simulator import run_monte_carlo_game
-from .tactics import build_referee_crew, build_referee_profiles, build_team_profiles
+from .tactics import (
+    build_referee_crew,
+    build_referee_profiles,
+    build_team_profiles,
+    compute_league_baselines,
+)
 
 
 def _eastern_today() -> str:
-    return datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d")
+    return datetime.now(ET_TZ).strftime("%Y-%m-%d")
 
 
 def _eastern_yesterday() -> str:
-    return (datetime.now(timezone(timedelta(hours=-5))) - timedelta(days=1)).strftime("%Y-%m-%d")
+    return (datetime.now(ET_TZ) - timedelta(days=1)).strftime("%Y-%m-%d")
 
 
 def sync_live_world(
@@ -41,7 +48,7 @@ def sync_live_world(
     fetcher: NBADataFetcher,
     force_refresh: bool = False,
 ) -> Dict[str, Any]:
-    """Fetch all 30 teams, ~500 players, live injuries, completed 2026-27 games, and rebuild DB profiles."""
+    """Fetch all 30 teams, ~535 players, live injuries, completed games, and rebuild DB profiles."""
     print("[Sync] Fetching 30 NBA teams, rosters, coaches, depth charts, and schedules...")
     teams_meta = fetcher.fetch_teams_metadata(force=force_refresh)
     print(f"[Sync] Loaded {len(teams_meta)} teams.")
@@ -54,9 +61,10 @@ def sync_live_world(
     game_ids = fetcher.collect_completed_game_ids(teams_meta)
     print(f"[Sync] Syncing {len(game_ids)} completed 2026-27 regular-season game summaries (cached on disk)...")
     completed_games = fetcher.fetch_all_completed_summaries(game_ids)
-    print(f"[Sync] Parsed {len(completed_games)} completed games with spatial PBP & officials.")
+    print(f"[Sync] Parsed {len(completed_games)} completed games with spatial PBP, DNP reasons & officials.")
 
-    version, params, team_residuals = db.get_latest_model_version()
+    version, params, team_residuals = db.get_latest_model_version(source="live")
+    lg_base = compute_league_baselines(completed_games)
 
     players = build_all_player_profiles(
         teams_meta, completed_games, athlete_season_stats=athlete_stats, injuries=injuries, apply_injuries=True
@@ -69,26 +77,40 @@ def sync_live_world(
     db.save_referees(referees)
 
     print(
-        f"[Sync] Saved {len(players)} players, {len(teams)} teams, {len(referees)} referees (model {version})."
+        f"[Sync] Saved {len(players)} players, {len(teams)} teams, {len(referees)} referees (live model {version}, lg_ortg={lg_base['ortg']:.2f})."
     )
     return {
         "teams_meta": teams_meta,
         "injuries": injuries,
         "athlete_stats": athlete_stats,
         "completed_games": completed_games,
+        "league_baselines": lg_base,
         "players": players,
         "teams": teams,
         "referees": referees,
     }
 
 
-def cmd_pregame(args: argparse.Namespace) -> None:
-    db = SimulationDB()
-    fetcher = NBADataFetcher()
-    target_date = args.date or _eastern_today()
+def _fmt_rate_stat(st: Optional[Dict[str, Any]]) -> str:
+    if not st or st.get("acc") is None:
+        return "—"
+    lo, hi = st["ci95"]
+    return f"{st['acc']*100:.1f}% ({st['hits']}/{st['n']}, 95%CI [{lo*100:.1f}%,{hi*100:.1f}%])"
 
-    world = sync_live_world(db, fetcher, force_refresh=args.force)
-    version, params, team_residuals = db.get_latest_model_version()
+
+def _run_pregame_games(
+    db: SimulationDB,
+    fetcher: NBADataFetcher,
+    target_date: str,
+    n_sims: int,
+    force_refresh: bool = False,
+    pure_only: bool = False,
+    overwrite_started: bool = False,
+    only_game_ids: Optional[set[str]] = None,
+) -> List[Dict[str, Any]]:
+    world = sync_live_world(db, fetcher, force_refresh=force_refresh)
+    version, params, _ = db.get_latest_model_version(source="live")
+    lg_base = world["league_baselines"]
 
     games = fetcher.fetch_scoreboard(target_date, force=True)
     ref_assignments = fetcher.fetch_official_referee_assignments(force=True)
@@ -101,14 +123,23 @@ def cmd_pregame(args: argparse.Namespace) -> None:
     teams = world["teams"]
     ref_db = world["referees"]
 
-    print(f"\n[Pre-Game] Simulating {len(games)} games on {target_date} with model {version} ({args.sims} sims/game)...")
+    scope_lbl = f"{len(only_game_ids)} selected games" if only_game_ids is not None else f"{len(games)} games"
+    print(f"\n[Pre-Game] Simulating {scope_lbl} on {target_date} with live model {version} ({n_sims} sims/game)...")
     preds_dicts: List[Dict[str, Any]] = []
 
     for g in games:
         ht, at = g.home_team, g.away_team
         if ht not in teams or at not in teams:
             continue
-        if g.status != "STATUS_SCHEDULED" and not getattr(args, "overwrite_started", False):
+
+        # When doing selective late refresh, keep existing predictions for untouched games
+        if only_game_ids is not None and g.game_id not in only_game_ids:
+            existing = db.get_existing_pregame_prediction(g.game_id)
+            if existing is not None:
+                preds_dicts.append(existing)
+            continue
+
+        if g.status != "STATUS_SCHEDULED" and not overwrite_started:
             existing = db.get_existing_pregame_prediction(g.game_id)
             if existing is not None:
                 print(
@@ -117,8 +148,8 @@ def cmd_pregame(args: argparse.Namespace) -> None:
                 )
                 preds_dicts.append(existing)
                 continue
-        h_team, a_team = teams[ht], teams[at]
 
+        h_team, a_team = teams[ht], teams[at]
         h_ctx = sched_ctx.get(ht, {})
         a_ctx = sched_ctx.get(at, {})
         h_team.rest_days = h_ctx.get("rest_days", 1)
@@ -144,7 +175,7 @@ def cmd_pregame(args: argparse.Namespace) -> None:
             ref_crew=crew,
             params=params,
             model_version=version,
-            n_sims=args.sims,
+            n_sims=n_sims,
             base_seed=int(g.game_id[-6:]) if g.game_id[-6:].isdigit() else 2027,
             vegas_spread_home=g.vegas_spread_home,
             vegas_over_under=g.vegas_over_under,
@@ -155,8 +186,9 @@ def cmd_pregame(args: argparse.Namespace) -> None:
             moneyline_home=g.moneyline_home,
             moneyline_away=g.moneyline_away,
             sportsbook_provider=g.sportsbook_provider,
-            use_market_prior=not getattr(args, "pure_only", False),
+            use_market_prior=not pure_only,
             include_pbp=True,
+            league_baselines=lg_base,
         )
         db.save_prediction(mc, run_type="pregame")
         preds_dicts.append(mc.to_dict())
@@ -169,20 +201,21 @@ def cmd_pregame(args: argparse.Namespace) -> None:
             f"Pure {mc.pure_exp_away_score:.1f}-{mc.pure_exp_home_score:.1f}"
             if mc.pure_exp_home_score is not None else ""
         )
+        anc = mc.market_prior_applied or {}
+        anc_txt = f" | ancErr m={anc['margin_err']:+.2f}/t={anc['total_err']:+.2f}" if "margin_err" in anc else ""
         print(
-            f"  {at} @ {ht}: {mc.exp_away_score:.1f} - {mc.exp_home_score:.1f} ({pure_txt} | {open_txt} | "
+            f"  {at} @ {ht}: {mc.exp_away_score:.1f} - {mc.exp_home_score:.1f} ({pure_txt} | {open_txt}{anc_txt} | "
             f"HomeWin {mc.home_win_prob*100:.1f}% | Refs: {', '.join(crew.names()) or 'TBD'})"
         )
 
-    # Export Markdown report & JSON snapshot
-    md_text = generate_pregame_markdown(target_date, version, preds_dicts)
+    alerts = db.get_boundary_alerts()
+    md_text = generate_pregame_markdown(target_date, version, preds_dicts, boundary_alerts=alerts)
     md_path = REPORTS_DIR / f"pregame_{target_date}.md"
     md_path.write_text(md_text, encoding="utf-8")
 
     json_path = REPORTS_DIR / f"pregame_{target_date}.json"
     json_path.write_text(json.dumps(preds_dicts, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Also build dashboard HTML
     bt_path = REPORTS_DIR / "latest_backtest.json"
     bt_summary = json.loads(bt_path.read_text(encoding="utf-8")) if bt_path.exists() else {}
     top_players = [p.to_dict() for p in sorted(world["players"], key=lambda x: (-x.ovr, -x.mpg))[:150]]
@@ -199,16 +232,33 @@ def cmd_pregame(args: argparse.Namespace) -> None:
         referees_summary=refs_sum,
         out_path=dash_path,
     )
-    print(f"\n[Pre-Game] Recorded {len(preds_dicts)} simulations to SQLite.")
+    db.export_ledger()
+    print(f"\n[Pre-Game] Recorded {len(preds_dicts)} simulations & exported text ledger.")
     print(f"[Pre-Game] Markdown report: {md_path}")
     print(f"[Pre-Game] Interactive dashboard: {dash_path}")
+    return preds_dicts
 
 
-def cmd_postgame(args: argparse.Namespace) -> None:
-    db = SimulationDB()
+def cmd_pregame(args: argparse.Namespace) -> None:
+    db = SimulationDB(auto_import_ledger=True)
     fetcher = NBADataFetcher()
-    target_date = args.date or _eastern_yesterday()
+    target_date = args.date or _eastern_today()
+    _run_pregame_games(
+        db, fetcher, target_date,
+        n_sims=args.sims,
+        force_refresh=args.force,
+        pure_only=getattr(args, "pure_only", False),
+        overwrite_started=getattr(args, "overwrite_started", False),
+    )
 
+
+def _run_postgame(
+    db: SimulationDB,
+    fetcher: NBADataFetcher,
+    target_date: str,
+    lr: float = 0.55,
+    force_calibrate: bool = False,
+) -> Optional[Dict[str, Any]]:
     print(f"[Post-Game] Fetching actual completed NBA results for {target_date}...")
     games = fetcher.fetch_scoreboard(target_date, force=True)
     recorded = 0
@@ -245,8 +295,9 @@ def cmd_postgame(args: argparse.Namespace) -> None:
         recorded += 1
         print(f"  Recorded actual: {at} {parsed['away_score']} @ {ht} {parsed['home_score']} (Poss {parsed['possessions']:.1f})")
 
-    # Evaluate matched pre-game predictions on target_date + rolling window
-    all_matched = db.get_matched_predictions_and_actuals(run_types=("pregame", "backtest"), limit=80)
+    all_matched = db.get_matched_predictions_and_actuals(run_types=("pregame",), limit=80)
+    if len(all_matched) < 10:
+        all_matched = db.get_matched_predictions_and_actuals(run_types=("pregame", "backtest"), limit=80)
     day_matched = [r for r in all_matched if r["game_date"] == target_date]
     day_eval = evaluate_matched_games(day_matched)
     roll_eval = evaluate_matched_games(all_matched[:60])
@@ -254,28 +305,23 @@ def cmd_postgame(args: argparse.Namespace) -> None:
     print(f"\n[Post-Game] Recorded {recorded} completed games for {target_date}.")
     if day_matched:
         print(
-            f"[Post-Game] {target_date} Evaluation ({len(day_matched)} matched): "
-            f"WinAcc={day_eval['win_acc']*100:.1f}% | MarginMAE={day_eval['margin_mae']:.2f} | "
-            f"TotalMAE={day_eval['total_mae']:.2f} | Brier={day_eval['brier_score']:.4f}"
+            f"[Post-Game] {target_date} ({len(day_matched)}g): Win={_fmt_rate_stat(day_eval.get('win_stats'))} | "
+            f"MarginMAE={day_eval['margin_mae']:.2f} | TotalMAE={day_eval['total_mae']:.2f} | Brier={day_eval['brier_score']:.4f}"
         )
-    else:
-        print(f"[Post-Game] No pre-game predictions matched on {target_date}; evaluating rolling window ({len(all_matched)} games).")
 
-    if not all_matched:
-        print("[Post-Game] No matched games available for calibration yet.")
-        return
+    if recorded == 0 or not all_matched:
+        print(f"[Post-Game] Skipping calibration (recorded={recorded}, matched={len(all_matched)}).")
+        db.export_ledger()
+        return None
 
-    if recorded == 0:
-        print(f"[Post-Game] No completed games found for {target_date}; skipping calibration.")
-        return
-
-    if not getattr(args, "force_calibrate", False) and db.has_calibrated_date(target_date):
+    if not force_calibrate and db.has_calibrated_date(target_date):
         print(f"[Post-Game] Model already calibrated for {target_date}; skipping duplicate version bump.")
-        return
+        db.export_ledger()
+        return None
 
-    version, params, team_res = db.get_latest_model_version()
+    version, params, team_res = db.get_latest_model_version(source="live")
     new_params, new_res, metrics_used, deltas = calibrate_model_parameters(
-        params, team_res, all_matched[:60], learning_rate=args.lr
+        params, team_res, all_matched[:60], learning_rate=lr
     )
     next_ver = db.next_version_name(version)
     db.save_model_version(
@@ -284,6 +330,7 @@ def cmd_postgame(args: argparse.Namespace) -> None:
         team_residuals=new_res,
         notes=f"Post-game calibration for {target_date} (day={len(day_matched)}, rolling={len(all_matched[:60])})",
         metrics=metrics_used,
+        source="live",
     )
     db.log_calibration_run(
         from_version=version,
@@ -294,6 +341,8 @@ def cmd_postgame(args: argparse.Namespace) -> None:
         param_deltas=deltas,
         notes=f"Daily post-game calibration ({target_date})",
     )
+    alerts = db.get_boundary_alerts()
+    db.export_ledger()
 
     report_out = {
         "date": target_date,
@@ -303,83 +352,143 @@ def cmd_postgame(args: argparse.Namespace) -> None:
         "day_evaluation": day_eval,
         "rolling_evaluation": roll_eval,
         "param_deltas": deltas,
+        "boundary_alerts": alerts,
     }
     rep_path = REPORTS_DIR / f"postgame_calibration_{target_date}.json"
     rep_path.write_text(json.dumps(report_out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n[Calibration] Model updated: {version} -> {next_ver}")
+    print(f"\n[Calibration] Live model updated: {version} -> {next_ver}")
+    if alerts:
+        print(f"[Calibration] WARNING boundary alerts: {json.dumps(alerts, ensure_ascii=False)}")
     print(f"[Calibration] Parameter updates: {json.dumps(deltas, ensure_ascii=False)}")
-    print(f"[Calibration] Saved log to {rep_path}")
+    print(f"[Calibration] Saved log to {rep_path} & exported text ledger.")
+    return report_out
+
+
+def cmd_postgame(args: argparse.Namespace) -> None:
+    db = SimulationDB(auto_import_ledger=True)
+    fetcher = NBADataFetcher()
+    target_date = args.date or _eastern_yesterday()
+    _run_postgame(db, fetcher, target_date, lr=args.lr, force_calibrate=getattr(args, "force_calibrate", False))
+
+
+def cmd_auto(args: argparse.Namespace) -> None:
+    """Smart DST-aware US/Eastern orchestrator for 30-min GitHub Actions cron (P0 #6)."""
+    db = SimulationDB(auto_import_ledger=True)
+    fetcher = NBADataFetcher()
+    now_utc = datetime.now(timezone.utc)
+    today_date = _eastern_today()
+    prev_date = _eastern_yesterday()
+
+    prev_games = fetcher.fetch_scoreboard(prev_date, force=True)
+    today_games = fetcher.fetch_scoreboard(today_date, force=True)
+    prev_calibrated = db.has_calibrated_date(prev_date)
+    sched_ids = [g.game_id for g in today_games if g.status == "STATUS_SCHEDULED"]
+    main_done = db.has_main_pregame_done(today_date, expected_game_ids=sched_ids or None)
+    last_ref = db.get_last_refresh_times(today_date)
+
+    plan = decide_actions(
+        now_utc=now_utc,
+        prev_date=prev_date,
+        prev_games=prev_games,
+        prev_calibrated=prev_calibrated,
+        today_date=today_date,
+        today_games=today_games,
+        main_pregame_done=main_done,
+        last_refreshed_utc=last_ref,
+    )
+    print(json.dumps(plan, ensure_ascii=False, indent=2))
+    if args.plan:
+        return
+
+    if not plan["has_work"]:
+        print("[Auto] Nothing due right now; exiting cleanly.")
+        return
+
+    if plan["do_postgame"]:
+        _run_postgame(db, fetcher, prev_date, lr=0.55)
+    if plan["do_main_pregame"]:
+        _run_pregame_games(db, fetcher, today_date, n_sims=args.sims, force_refresh=True)
+    elif plan["refresh_game_ids"]:
+        _run_pregame_games(
+            db, fetcher, today_date, n_sims=args.sims, force_refresh=True,
+            only_game_ids=set(plan["refresh_game_ids"]),
+        )
 
 
 def cmd_backtest(args: argparse.Namespace) -> None:
-    db = SimulationDB()
+    db = SimulationDB(auto_import_ledger=True)
     fetcher = NBADataFetcher()
     world = sync_live_world(db, fetcher, force_refresh=args.force)
 
     use_mkt = not args.pure_only
     mode_lbl = "Opening-Line-Informed 5v5 Sim" if use_mkt else "Pure Basketball 5v5 Sim"
     print(
-        f"\n[Backtest] Running {args.days}-day chronological walk-forward [{mode_lbl}] & daily calibration "
-        f"({args.sims} sims/game)..."
+        f"\n[Backtest] Running ISOLATED {args.days}-day zero-leakage walk-forward [{mode_lbl}] "
+        f"from DEFAULT_CALIBRATION_PARAMS ({args.sims} sims/game)..."
     )
     summary = run_walk_forward_backtest(
-        db=db,
+        db=None,
         teams_meta=world["teams_meta"],
         completed_games=world["completed_games"],
         days=args.days,
         n_sims=args.sims,
         calibrate_daily=not args.no_calibrate,
         use_market_prior=use_mkt,
+        start_params=DEFAULT_CALIBRATION_PARAMS,
+        isolated_db=True,
     )
+
+    if getattr(args, "ref_eval", False):
+        summary["referee_model_comparison"] = evaluate_referee_models(world["completed_games"], test_days=args.days)
+        print(f"[Ref Eval] {summary['referee_model_comparison']}")
+
+    if getattr(args, "ablation", False):
+        print(f"\n[Ablation] Running tactical matrix & coach blueprint ablation ({args.days}d, pure)...")
+        summary["ablation"] = run_ablation_study(
+            world["teams_meta"], world["completed_games"], days=args.days, n_sims=max(400, args.sims // 2)
+        )
+        for row in summary["ablation"]:
+            print(
+                f"  {row['variant']:26s} | Win={row['win_acc']*100:.1f}% | MarginMAE={row['margin_mae']:.2f} | "
+                f"TotalMAE={row['total_mae']:.2f} | PureBias={row['pure_total_bias']:+.2f} | Brier={row['brier']:.4f}"
+            )
+
     bt_path = REPORTS_DIR / "latest_backtest.json"
     bt_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
     ov = summary["overall"]
-    h1 = summary.get("first_half", {})
-    h2 = summary.get("second_half", {})
-    print(f"\n=== Walk-Forward Backtest Complete ({summary['dates'][0]} -> {summary['dates'][-1]}) [{mode_lbl}] ===")
-    print(f"Final calibrated model version: {summary['final_version']}")
+    pb = ov.get("pure_basketball", {})
+    print(f"\n=== Isolated Zero-Leakage Backtest ({summary['dates'][0]} -> {summary['dates'][-1]}) [{mode_lbl}] ===")
     print(
-        f"Overall ({ov['eval_games']} games): WinAcc={ov['win_acc']*100:.1f}% | "
-        f"ScoreMAE={ov['score_mae']:.2f} | MarginMAE={ov['margin_mae']:.2f} | "
-        f"TotalMAE={ov['total_mae']:.2f} | Brier={ov['brier_score']:.4f}"
+        f"Overall ({ov['eval_games']}g): Win={_fmt_rate_stat(ov.get('win_stats'))} | "
+        f"MarginMAE={ov['margin_mae']:.2f} | TotalMAE={ov['total_mae']:.2f} | Brier={ov['brier_score']:.4f}"
     )
-    if "pure_basketball" in ov:
-        pb = ov["pure_basketball"]
+    if pb:
         print(
-            f"Pure Basketball Baseline: MarginMAE={pb['pure_margin_mae']:.2f} | TotalMAE={pb['pure_total_mae']:.2f}"
-        )
-    if h1 and h2:
-        print(
-            f"Convergence (1st half -> 2nd half): "
-            f"MarginMAE {h1['margin_mae']:.2f} -> {h2['margin_mae']:.2f} | "
-            f"TotalMAE {h1['total_mae']:.2f} -> {h2['total_mae']:.2f} | "
-            f"WinAcc {h1['win_acc']*100:.1f}% -> {h2['win_acc']*100:.1f}% | "
-            f"Brier {h1['brier_score']:.4f} -> {h2['brier_score']:.4f}"
+            f"Pure Basketball: MarginMAE={pb['pure_margin_mae']:.2f} | TotalMAE={pb['pure_total_mae']:.2f} | "
+            f"PureTotalBias={pb['pure_total_bias']:+.2f} | vs Close p(M/T)={pb.get('pure_vs_close_margin_p')}/{pb.get('pure_vs_close_total_p')}"
         )
     if "opening_line_benchmark" in ov:
         ob = ov["opening_line_benchmark"]
-        ats_s = f"{ob['model_ats_open_acc']*100:.1f}% ({ob['model_ats_open_n']}g)" if ob.get("model_ats_open_acc") is not None else "—"
-        ou_s = f"{ob['model_ou_open_acc']*100:.1f}% ({ob['model_ou_open_n']}g)" if ob.get("model_ou_open_acc") is not None else "—"
         print(
-            f"DraftKings Opening Line ({ob['games_with_open']}g): "
-            f"WinAcc={ob['open_win_acc']*100:.1f}% | MarginMAE={ob['open_margin_mae']:.2f} | "
-            f"TotalMAE={ob['open_total_mae']} | Model ATS vs Open={ats_s} | O/U vs Open={ou_s}"
+            f"vs Open ({ob['games_with_open']}g): OpenWin={_fmt_rate_stat(ob.get('open_win_stats'))} | "
+            f"OpenMAE(M/T)={ob['open_margin_mae']:.2f}/{ob['open_total_mae']} | "
+            f"ATS={_fmt_rate_stat(ob.get('model_ats_open_stats'))} | O/U={_fmt_rate_stat(ob.get('model_ou_open_stats'))}"
         )
     if "vegas_benchmark" in ov:
         vb = ov["vegas_benchmark"]
-        ats_c = f"{vb['model_ats_close_acc']*100:.1f}% ({vb['model_ats_close_n']}g)" if vb.get("model_ats_close_acc") is not None else "—"
-        ou_c = f"{vb['model_ou_close_acc']*100:.1f}% ({vb['model_ou_close_n']}g)" if vb.get("model_ou_close_acc") is not None else "—"
         print(
-            f"DraftKings Closing Line ({vb['games_with_odds']}g): "
-            f"WinAcc={vb['vegas_win_acc']*100:.1f}% | MarginMAE={vb['vegas_margin_mae']:.2f} | "
-            f"TotalMAE={vb['vegas_total_mae']} | Model ATS vs Close={ats_c} | O/U vs Close={ou_c}"
+            f"vs Close ({vb['games_with_odds']}g): CloseMAE(M/T)={vb['vegas_margin_mae']:.2f}/{vb['vegas_total_mae']} | "
+            f"ATS={_fmt_rate_stat(vb.get('model_ats_close_stats'))} | O/U={_fmt_rate_stat(vb.get('model_ou_close_stats'))}"
         )
-    print(f"Saved backtest summary to {bt_path}")
+    lm = ov.get("line_movement_alignment", {})
+    print(f"Line Movement Alignment: Spread={_fmt_rate_stat(lm.get('spread'))} | Total={_fmt_rate_stat(lm.get('total'))}")
+    print(f"Final Params: {json.dumps(summary['final_params'])}")
+    print(f"Saved backtest summary to {bt_path} (live DB untouched!)")
 
 
 def cmd_simulate(args: argparse.Namespace) -> None:
-    db = SimulationDB()
+    db = SimulationDB(auto_import_ledger=True)
     teams = db.load_teams()
     players = db.load_players()
     ref_db = db.load_referees()
@@ -394,7 +503,7 @@ def cmd_simulate(args: argparse.Namespace) -> None:
         print(f"Invalid teams: {away} @ {home}")
         sys.exit(1)
 
-    version, params, _ = db.get_latest_model_version()
+    version, params, _ = db.get_latest_model_version(source="live")
     h_roster = [p for p in players if p.team == home]
     a_roster = [p for p in players if p.team == away]
     ref_names = [x.strip() for x in args.refs.split(",") if x.strip()] if args.refs else []
@@ -422,14 +531,17 @@ def cmd_simulate(args: argparse.Namespace) -> None:
 
 
 def cmd_status(_args: argparse.Namespace) -> None:
-    db = SimulationDB()
-    version, params, _ = db.get_latest_model_version()
+    db = SimulationDB(auto_import_ledger=True)
+    version, params, _ = db.get_latest_model_version(source="live")
     counts = db.get_summary_counts()
-    print(f"Model Version: {version}")
+    alerts = db.get_boundary_alerts()
+    print(f"Live Model Version: {version}")
     print(f"Database Counts: {json.dumps(counts)}")
-    print("Latest Calibration Params:")
+    print("Latest Calibrated Params (10 core params):")
     for k, v in sorted(params.items()):
-        print(f"  {k:26s}: {v:.5f}")
+        print(f"  {k:28s}: {v:.5f}")
+    if alerts:
+        print(f"Boundary Alerts: {json.dumps(alerts, ensure_ascii=False)}")
 
 
 def main() -> None:
@@ -441,39 +553,47 @@ def main() -> None:
     p_sync = sub.add_parser("sync", help="Sync live NBA rosters, stats, injuries, coaches, and referees")
     p_sync.add_argument("--force", action="store_true")
 
+    p_auto = sub.add_parser("auto", help="DST-aware US/ET dynamic scheduler entry point")
+    p_auto.add_argument("--plan", action="store_true", help="Only print action plan JSON without executing")
+    p_auto.add_argument("--sims", type=int, default=4000, help="Monte Carlo simulations per game")
+
     p_pre = sub.add_parser("pregame", help="Run daily pre-game simulations & record predictions")
     p_pre.add_argument("--date", type=str, default=None, help="Game date YYYY-MM-DD (default: today US/ET)")
-    p_pre.add_argument("--sims", type=int, default=250, help="Monte Carlo simulations per game")
+    p_pre.add_argument("--sims", type=int, default=4000, help="Monte Carlo simulations per game (default: 4000)")
     p_pre.add_argument("--pure-only", action="store_true", help="Disable opening-line Bayesian prior")
     p_pre.add_argument("--overwrite-started", action="store_true", help="Re-simulate even if game already started")
     p_pre.add_argument("--force", action="store_true", help="Bypass HTTP cache")
 
-    p_post = sub.add_parser("postgame", help="Fetch actual results, evaluate predictions & calibrate model")
+    p_post = sub.add_parser("postgame", help="Fetch actual results, evaluate predictions & calibrate live model")
     p_post.add_argument("--date", type=str, default=None, help="Completed game date YYYY-MM-DD (default: yesterday US/ET)")
     p_post.add_argument("--lr", type=float, default=0.55, help="Calibration learning rate")
     p_post.add_argument("--force-calibrate", action="store_true", help="Force calibration even if date already calibrated")
 
-    p_bt = sub.add_parser("backtest", help="Run zero-leakage chronological walk-forward backtest + daily calibration")
-    p_bt.add_argument("--days", type=int, default=10, help="Number of recent game days to backtest")
-    p_bt.add_argument("--sims", type=int, default=80, help="Simulations per game during backtest")
+    p_bt = sub.add_parser("backtest", help="Run ISOLATED zero-leakage walk-forward backtest (never modifies live DB)")
+    p_bt.add_argument("--days", type=int, default=13, help="Number of recent game days to backtest")
+    p_bt.add_argument("--sims", type=int, default=1000, help="Simulations per game during backtest")
     p_bt.add_argument("--no-calibrate", action="store_true", help="Disable daily calibration updates")
     p_bt.add_argument("--pure-only", action="store_true", help="Disable opening-line Bayesian prior")
+    p_bt.add_argument("--ablation", action="store_true", help="Also run tactical matrix & coach blueprint ablation")
+    p_bt.add_argument("--ref-eval", action="store_true", help="Also compare Ridge vs Legacy referee next-day FTA corr")
     p_bt.add_argument("--force", action="store_true")
 
     p_sim = sub.add_parser("simulate", help="Simulate any specific matchup on demand")
     p_sim.add_argument("--away", required=True, help="Away team abbreviation (e.g. DAL)")
     p_sim.add_argument("--home", required=True, help="Home team abbreviation (e.g. PHI)")
-    p_sim.add_argument("--sims", type=int, default=200)
+    p_sim.add_argument("--sims", type=int, default=4000)
     p_sim.add_argument("--refs", type=str, default="", help="Comma-separated referee names")
     p_sim.add_argument("--open-spread", type=float, default=None, help="Opening home spread (e.g. -4.5)")
     p_sim.add_argument("--open-total", type=float, default=None, help="Opening over/under total (e.g. 224.5)")
     p_sim.add_argument("--pure-only", action="store_true", help="Disable opening-line Bayesian prior")
 
-    sub.add_parser("status", help="Show model version, DB counts, and current calibration parameters")
+    sub.add_parser("status", help="Show live model version, DB counts, and current calibrated parameters")
 
     args = parser.parse_args()
     if args.command == "sync":
-        sync_live_world(SimulationDB(), NBADataFetcher(), force_refresh=args.force)
+        sync_live_world(SimulationDB(auto_import_ledger=True), NBADataFetcher(), force_refresh=args.force)
+    elif args.command == "auto":
+        cmd_auto(args)
     elif args.command == "pregame":
         cmd_pregame(args)
     elif args.command == "postgame":

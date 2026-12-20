@@ -1,4 +1,23 @@
 {
+  "config": {
+    "start_params": {
+      "pace_cal_mult": 1.0,
+      "fg2_cal_offset": 0.0,
+      "fg3_cal_offset": 0.0,
+      "three_rate_mult": 1.0,
+      "foul_cal_mult": 1.0,
+      "tov_cal_mult": 1.0,
+      "orb_cal_mult": 1.0,
+      "home_court_boost": 0.008,
+      "market_spread_prior_weight": 0.35,
+      "market_total_prior_weight": 0.35
+    },
+    "use_market_prior": true,
+    "use_tactical_matrix": false,
+    "use_coach_blueprints": false,
+    "n_sims": 1000,
+    "isolated_db": true
+  },
   "dates": [
     "2026-12-04",
     "2026-12-05",
@@ -12,1470 +31,3608 @@
     "2026-12-14",
     "2026-12-15",
     "2026-12-16",
-    "2026-12-17"
+    "2026-12-17",
+    "2026-12-18",
+    "2026-12-19"
   ],
-  "final_version": "v1.0.13",
+  "final_version": "v1.0.4508",
   "final_params": {
-    "pace_cal_mult": 0.98167,
-    "fg2_cal_offset": 0.03708,
-    "fg3_cal_offset": 0.02731,
-    "three_rate_mult": 1.1134,
-    "foul_cal_mult": 0.94018,
-    "tov_cal_mult": 1.0,
-    "orb_cal_mult": 1.0,
-    "home_court_fg_boost": 0.00591,
-    "home_court_def_boost": 0.00459,
-    "referee_effect_weight": 0.85,
-    "tactical_matchup_weight": 0.8,
-    "defense_impact_weight": 0.50578,
-    "playmaking_boost_weight": 0.7,
-    "recent_form_weight": 0.55,
-    "fatigue_penalty_scale": 1.0,
-    "b2b_penalty": 0.014,
-    "altitude_penalty": 0.008,
-    "team_residual_weight": 0.34708,
-    "team_system_weight": 0.45,
-    "market_spread_prior_weight": 0.74605,
-    "market_total_prior_weight": 0.75771,
-    "star_usage_concentration": 1.05
+    "pace_cal_mult": 1.04412,
+    "fg2_cal_offset": -0.01737,
+    "fg3_cal_offset": -0.0135,
+    "three_rate_mult": 1.01648,
+    "foul_cal_mult": 0.91723,
+    "tov_cal_mult": 0.94086,
+    "orb_cal_mult": 0.8,
+    "home_court_boost": 0.00677,
+    "market_spread_prior_weight": 0.73585,
+    "market_total_prior_weight": 0.68865
   },
   "overall": {
-    "eval_games": 74,
-    "score_mae": 8.888,
-    "margin_mae": 11.969,
-    "total_mae": 12.894,
-    "win_acc": 0.6216,
-    "brier_score": 0.2332,
-    "spread_slope": 0.514,
-    "bias": {
-      "team_pts_bias": -0.765,
-      "home_margin_bias": 0.631,
-      "possessions_bias": 0.765,
-      "pf_bias": 2.428,
-      "fta_bias": -1.672,
-      "three_pa_bias": 1.467,
-      "tov_bias": 0.0,
-      "orb_bias": 0.0
+    "eval_games": 90,
+    "score_mae": 8.807,
+    "margin_mae": 11.575,
+    "total_mae": 13.237,
+    "win_acc": 0.6,
+    "win_stats": {
+      "hits": 54,
+      "n": 90,
+      "acc": 0.6,
+      "ci95": [
+        0.4967,
+        0.6951
+      ],
+      "sample_note": "样本太小，不能说明有优势"
     },
+    "brier_score": 0.2323,
+    "spread_slope": 0.55,
+    "bias": {
+      "team_pts_bias": -0.14,
+      "fused_team_pts_bias": 0.542,
+      "home_margin_bias": 0.19,
+      "possessions_bias": -0.052,
+      "pf_bias": 0.793,
+      "fta_bias": -1.105,
+      "three_pa_bias": -0.06,
+      "tov_bias": -0.12,
+      "orb_bias": -0.529
+    },
+    "sample_caveat": "样本太小，不能说明有优势",
     "pure_basketball": {
-      "pure_margin_mae": 12.657,
-      "pure_total_mae": 15.284
+      "pure_margin_mae": 12.113,
+      "pure_total_mae": 13.521,
+      "pure_total_bias": 0.279,
+      "pure_brier": 0.2429,
+      "pure_win_stats": {
+        "hits": 49,
+        "n": 90,
+        "acc": 0.5444,
+        "ci95": [
+          0.4418,
+          0.6434
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "pure_vs_close_margin_p": 0.029,
+      "pure_vs_close_total_p": 0.724
     },
     "opening_line_benchmark": {
-      "games_with_open": 74,
-      "open_margin_mae": 11.757,
-      "open_total_mae": 13.095,
-      "open_win_acc": 0.6216,
-      "model_ats_open_acc": 0.4923,
-      "model_ats_open_n": 65,
-      "model_ou_open_acc": 0.6232,
-      "model_ou_open_n": 69
+      "games_with_open": 90,
+      "open_margin_mae": 11.344,
+      "open_total_mae": 13.211,
+      "open_win_acc": 0.6222,
+      "open_win_stats": {
+        "hits": 56,
+        "n": 90,
+        "acc": 0.6222,
+        "ci95": [
+          0.519,
+          0.7154
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "model_ats_open_acc": 0.4844,
+      "model_ats_open_n": 64,
+      "model_ats_open_stats": {
+        "hits": 31,
+        "n": 64,
+        "acc": 0.4844,
+        "ci95": [
+          0.3663,
+          0.6042
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      },
+      "model_ou_open_acc": 0.5479,
+      "model_ou_open_n": 73,
+      "model_ou_open_stats": {
+        "hits": 40,
+        "n": 73,
+        "acc": 0.5479,
+        "ci95": [
+          0.4342,
+          0.6569
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      }
     },
     "vegas_benchmark": {
-      "games_with_odds": 74,
-      "vegas_margin_mae": 11.257,
-      "vegas_total_mae": 13.149,
-      "vegas_win_acc": 0.6486,
-      "model_ats_close_acc": 0.4776,
-      "model_ats_close_n": 67,
-      "model_ou_close_acc": 0.5775,
-      "model_ou_close_n": 71
+      "games_with_odds": 90,
+      "vegas_margin_mae": 11.111,
+      "vegas_total_mae": 13.289,
+      "vegas_win_acc": 0.6222,
+      "vegas_win_stats": {
+        "hits": 56,
+        "n": 90,
+        "acc": 0.6222,
+        "ci95": [
+          0.519,
+          0.7154
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "model_ats_close_acc": 0.4795,
+      "model_ats_close_n": 73,
+      "model_ats_close_stats": {
+        "hits": 35,
+        "n": 73,
+        "acc": 0.4795,
+        "ci95": [
+          0.3688,
+          0.5922
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      },
+      "model_ou_close_acc": 0.5488,
+      "model_ou_close_n": 82,
+      "model_ou_close_stats": {
+        "hits": 45,
+        "n": 82,
+        "acc": 0.5488,
+        "ci95": [
+          0.4413,
+          0.6519
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      }
+    },
+    "line_movement_alignment": {
+      "spread": {
+        "hits": 29,
+        "n": 57,
+        "acc": 0.5088,
+        "ci95": [
+          0.3826,
+          0.6338
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "total": {
+        "hits": 38,
+        "n": 74,
+        "acc": 0.5135,
+        "ci95": [
+          0.4018,
+          0.6239
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      }
     }
   },
   "first_half": {
-    "eval_games": 37,
-    "score_mae": 10.484,
-    "margin_mae": 13.159,
-    "total_mae": 15.336,
-    "win_acc": 0.5946,
-    "brier_score": 0.2405,
-    "spread_slope": 0.516,
-    "bias": {
-      "team_pts_bias": -2.284,
-      "home_margin_bias": -0.849,
-      "possessions_bias": -0.628,
-      "pf_bias": 1.355,
-      "fta_bias": -2.996,
-      "three_pa_bias": 1.459,
-      "tov_bias": 0.0,
-      "orb_bias": 0.0
+    "eval_games": 45,
+    "score_mae": 9.471,
+    "margin_mae": 12.634,
+    "total_mae": 14.22,
+    "win_acc": 0.6,
+    "win_stats": {
+      "hits": 27,
+      "n": 45,
+      "acc": 0.6,
+      "ci95": [
+        0.4545,
+        0.7298
+      ],
+      "sample_note": "样本太小，不能说明有优势"
     },
+    "brier_score": 0.2384,
+    "spread_slope": 0.53,
+    "bias": {
+      "team_pts_bias": -1.675,
+      "fused_team_pts_bias": -0.697,
+      "home_margin_bias": -0.562,
+      "possessions_bias": 1.702,
+      "pf_bias": 0.501,
+      "fta_bias": -1.482,
+      "three_pa_bias": 0.478,
+      "tov_bias": 0.481,
+      "orb_bias": -0.368
+    },
+    "sample_caveat": "样本太小，不能说明有优势",
     "pure_basketball": {
-      "pure_margin_mae": 14.152,
-      "pure_total_mae": 16.558
+      "pure_margin_mae": 13.051,
+      "pure_total_mae": 14.664,
+      "pure_total_bias": 3.351,
+      "pure_brier": 0.2436,
+      "pure_win_stats": {
+        "hits": 24,
+        "n": 45,
+        "acc": 0.5333,
+        "ci95": [
+          0.3908,
+          0.6706
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "pure_vs_close_margin_p": 0.108,
+      "pure_vs_close_total_p": 0.539
     },
     "opening_line_benchmark": {
-      "games_with_open": 37,
-      "open_margin_mae": 13.176,
-      "open_total_mae": 14.959,
-      "open_win_acc": 0.5946,
-      "model_ats_open_acc": 0.5758,
-      "model_ats_open_n": 33,
-      "model_ou_open_acc": 0.5714,
-      "model_ou_open_n": 35
+      "games_with_open": 45,
+      "open_margin_mae": 12.233,
+      "open_total_mae": 13.878,
+      "open_win_acc": 0.6,
+      "open_win_stats": {
+        "hits": 27,
+        "n": 45,
+        "acc": 0.6,
+        "ci95": [
+          0.4545,
+          0.7298
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "model_ats_open_acc": 0.4857,
+      "model_ats_open_n": 35,
+      "model_ats_open_stats": {
+        "hits": 17,
+        "n": 35,
+        "acc": 0.4857,
+        "ci95": [
+          0.3299,
+          0.6443
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      },
+      "model_ou_open_acc": 0.5556,
+      "model_ou_open_n": 36,
+      "model_ou_open_stats": {
+        "hits": 20,
+        "n": 36,
+        "acc": 0.5556,
+        "ci95": [
+          0.3958,
+          0.7046
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      }
     },
     "vegas_benchmark": {
-      "games_with_odds": 37,
-      "vegas_margin_mae": 12.716,
-      "vegas_total_mae": 15.338,
-      "vegas_win_acc": 0.5676,
-      "model_ats_close_acc": 0.625,
-      "model_ats_close_n": 32,
-      "model_ou_close_acc": 0.5714,
-      "model_ou_close_n": 35
+      "games_with_odds": 45,
+      "vegas_margin_mae": 11.944,
+      "vegas_total_mae": 13.989,
+      "vegas_win_acc": 0.5778,
+      "vegas_win_stats": {
+        "hits": 26,
+        "n": 45,
+        "acc": 0.5778,
+        "ci95": [
+          0.433,
+          0.7103
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "model_ats_close_acc": 0.4722,
+      "model_ats_close_n": 36,
+      "model_ats_close_stats": {
+        "hits": 17,
+        "n": 36,
+        "acc": 0.4722,
+        "ci95": [
+          0.3199,
+          0.6299
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      },
+      "model_ou_close_acc": 0.5122,
+      "model_ou_close_n": 41,
+      "model_ou_close_stats": {
+        "hits": 21,
+        "n": 41,
+        "acc": 0.5122,
+        "ci95": [
+          0.3648,
+          0.6575
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      }
+    },
+    "line_movement_alignment": {
+      "spread": {
+        "hits": 15,
+        "n": 29,
+        "acc": 0.5172,
+        "ci95": [
+          0.3443,
+          0.6861
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "total": {
+        "hits": 18,
+        "n": 38,
+        "acc": 0.4737,
+        "ci95": [
+          0.3248,
+          0.6274
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      }
     }
   },
   "second_half": {
-    "eval_games": 37,
-    "score_mae": 7.293,
-    "margin_mae": 10.78,
-    "total_mae": 10.453,
-    "win_acc": 0.6486,
-    "brier_score": 0.2259,
-    "spread_slope": 0.512,
-    "bias": {
-      "team_pts_bias": 0.753,
-      "home_margin_bias": 2.111,
-      "possessions_bias": 2.159,
-      "pf_bias": 3.502,
-      "fta_bias": -0.348,
-      "three_pa_bias": 1.475,
-      "tov_bias": 0.0,
-      "orb_bias": 0.0
+    "eval_games": 45,
+    "score_mae": 8.143,
+    "margin_mae": 10.516,
+    "total_mae": 12.255,
+    "win_acc": 0.6,
+    "win_stats": {
+      "hits": 27,
+      "n": 45,
+      "acc": 0.6,
+      "ci95": [
+        0.4545,
+        0.7298
+      ],
+      "sample_note": "样本太小，不能说明有优势"
     },
+    "brier_score": 0.2263,
+    "spread_slope": 0.532,
+    "bias": {
+      "team_pts_bias": 1.396,
+      "fused_team_pts_bias": 1.781,
+      "home_margin_bias": 0.942,
+      "possessions_bias": -1.806,
+      "pf_bias": 1.084,
+      "fta_bias": -0.729,
+      "three_pa_bias": -0.599,
+      "tov_bias": -0.72,
+      "orb_bias": -0.691
+    },
+    "sample_caveat": "样本太小，不能说明有优势",
     "pure_basketball": {
-      "pure_margin_mae": 11.162,
-      "pure_total_mae": 14.01
+      "pure_margin_mae": 11.174,
+      "pure_total_mae": 12.377,
+      "pure_total_bias": -2.792,
+      "pure_brier": 0.2423,
+      "pure_win_stats": {
+        "hits": 25,
+        "n": 45,
+        "acc": 0.5556,
+        "ci95": [
+          0.4118,
+          0.6906
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "pure_vs_close_margin_p": 0.1325,
+      "pure_vs_close_total_p": 0.7795
     },
     "opening_line_benchmark": {
-      "games_with_open": 37,
-      "open_margin_mae": 10.338,
-      "open_total_mae": 11.23,
-      "open_win_acc": 0.6486,
-      "model_ats_open_acc": 0.4062,
-      "model_ats_open_n": 32,
-      "model_ou_open_acc": 0.6765,
-      "model_ou_open_n": 34
+      "games_with_open": 45,
+      "open_margin_mae": 10.456,
+      "open_total_mae": 12.544,
+      "open_win_acc": 0.6444,
+      "open_win_stats": {
+        "hits": 29,
+        "n": 45,
+        "acc": 0.6444,
+        "ci95": [
+          0.4984,
+          0.7678
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "model_ats_open_acc": 0.4828,
+      "model_ats_open_n": 29,
+      "model_ats_open_stats": {
+        "hits": 14,
+        "n": 29,
+        "acc": 0.4828,
+        "ci95": [
+          0.3139,
+          0.6557
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      },
+      "model_ou_open_acc": 0.5405,
+      "model_ou_open_n": 37,
+      "model_ou_open_stats": {
+        "hits": 20,
+        "n": 37,
+        "acc": 0.5405,
+        "ci95": [
+          0.3838,
+          0.6896
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      }
     },
     "vegas_benchmark": {
-      "games_with_odds": 37,
-      "vegas_margin_mae": 9.797,
-      "vegas_total_mae": 10.959,
-      "vegas_win_acc": 0.7297,
-      "model_ats_close_acc": 0.3429,
-      "model_ats_close_n": 35,
-      "model_ou_close_acc": 0.5833,
-      "model_ou_close_n": 36
+      "games_with_odds": 45,
+      "vegas_margin_mae": 10.278,
+      "vegas_total_mae": 12.589,
+      "vegas_win_acc": 0.6667,
+      "vegas_win_stats": {
+        "hits": 30,
+        "n": 45,
+        "acc": 0.6667,
+        "ci95": [
+          0.5207,
+          0.7864
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "model_ats_close_acc": 0.4865,
+      "model_ats_close_n": 37,
+      "model_ats_close_stats": {
+        "hits": 18,
+        "n": 37,
+        "acc": 0.4865,
+        "ci95": [
+          0.3345,
+          0.6411
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      },
+      "model_ou_close_acc": 0.5854,
+      "model_ou_close_n": 41,
+      "model_ou_close_stats": {
+        "hits": 24,
+        "n": 41,
+        "acc": 0.5854,
+        "ci95": [
+          0.4337,
+          0.7224
+        ],
+        "sample_note": "样本太小，不能说明有优势",
+        "breakeven_110": 0.5238
+      }
+    },
+    "line_movement_alignment": {
+      "spread": {
+        "hits": 14,
+        "n": 28,
+        "acc": 0.5,
+        "ci95": [
+          0.3263,
+          0.6737
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      },
+      "total": {
+        "hits": 20,
+        "n": 36,
+        "acc": 0.5556,
+        "ci95": [
+          0.3958,
+          0.7046
+        ],
+        "sample_note": "样本太小，不能说明有优势"
+      }
     }
   },
   "daily_logs": [
     {
       "date": "2026-12-04",
       "games": 2,
-      "version_used": "v1.0.0",
-      "version_after": "v1.0.1",
+      "version_used": "bt-v1.0.0",
+      "version_after": "v1.0.4494",
       "day_metrics": {
         "eval_games": 2,
-        "score_mae": 13.31,
-        "margin_mae": 5.87,
-        "total_mae": 26.62,
+        "score_mae": 13.26,
+        "margin_mae": 5.61,
+        "total_mae": 26.52,
         "win_acc": 0.5,
-        "brier_score": 0.2222,
+        "win_stats": {
+          "hits": 1,
+          "n": 2,
+          "acc": 0.5,
+          "ci95": [
+            0.0945,
+            0.9055
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.1894,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": -0.015,
-          "home_margin_bias": 4.82,
-          "possessions_bias": -5.85,
-          "pf_bias": -1.675,
-          "fta_bias": -5.412,
-          "three_pa_bias": -0.742,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": -0.595,
+          "fused_team_pts_bias": 0.18,
+          "home_margin_bias": 4.52,
+          "possessions_bias": -1.865,
+          "pf_bias": -1.922,
+          "fta_bias": -2.83,
+          "three_pa_bias": 1.07,
+          "tov_bias": -5.758,
+          "orb_bias": -2.998
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 7.235,
-          "pure_total_mae": 26.465
+          "pure_margin_mae": 4.98,
+          "pure_total_mae": 26.65,
+          "pure_total_bias": 1.19,
+          "pure_brier": 0.184,
+          "pure_win_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 2,
           "open_margin_mae": 7.5,
           "open_total_mae": 26.0,
           "open_win_acc": 0.5,
+          "open_win_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
           "model_ats_open_acc": 1.0,
           "model_ats_open_n": 2,
+          "model_ats_open_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_open_acc": 0.5,
-          "model_ou_open_n": 2
+          "model_ou_open_n": 2,
+          "model_ou_open_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 2,
           "vegas_margin_mae": 6.0,
           "vegas_total_mae": 24.0,
           "vegas_win_acc": 0.5,
+          "vegas_win_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
           "model_ats_close_acc": 1.0,
           "model_ats_close_n": 1,
+          "model_ats_close_stats": {
+            "hits": 1,
+            "n": 1,
+            "acc": 1.0,
+            "ci95": [
+              0.2065,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_close_acc": 0.0,
-          "model_ou_close_n": 1
+          "model_ou_close_n": 1,
+          "model_ou_close_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
           "old": 1.0,
-          "new": 0.99598,
-          "delta": -0.00402
+          "new": 0.99873,
+          "delta": -0.00127
         },
         "fg2_cal_offset": {
           "old": 0.0,
-          "new": 0.00413,
-          "delta": 0.00413
+          "new": 0.00133,
+          "delta": 0.00133
         },
         "fg3_cal_offset": {
           "old": 0.0,
-          "new": 0.00304,
-          "delta": 0.00304
+          "new": 0.00104,
+          "delta": 0.00104
         },
         "three_rate_mult": {
           "old": 1.0,
-          "new": 0.99866,
-          "delta": -0.00134
+          "new": 1.00197,
+          "delta": 0.00197
         },
         "foul_cal_mult": {
           "old": 1.0,
-          "new": 0.98963,
-          "delta": -0.01037
+          "new": 0.99292,
+          "delta": -0.00708
         },
-        "home_court_fg_boost": {
-          "old": 0.011,
-          "new": 0.01158,
-          "delta": 0.00058
+        "tov_cal_mult": {
+          "old": 1.0,
+          "new": 0.97361,
+          "delta": -0.02639
         },
-        "home_court_def_boost": {
+        "orb_cal_mult": {
+          "old": 1.0,
+          "new": 0.98253,
+          "delta": -0.01747
+        },
+        "home_court_boost": {
           "old": 0.008,
-          "new": 0.00839,
-          "delta": 0.00039
+          "new": 0.0085,
+          "delta": 0.0005
         }
       }
     },
     {
       "date": "2026-12-05",
       "games": 2,
-      "version_used": "v1.0.1",
-      "version_after": "v1.0.2",
+      "version_used": "v1.0.4494",
+      "version_after": "v1.0.4495",
       "day_metrics": {
         "eval_games": 2,
-        "score_mae": 12.793,
-        "margin_mae": 17.185,
-        "total_mae": 18.515,
-        "win_acc": 0.0,
-        "brier_score": 0.2935,
+        "score_mae": 11.94,
+        "margin_mae": 14.99,
+        "total_mae": 20.06,
+        "win_acc": 0.5,
+        "win_stats": {
+          "hits": 1,
+          "n": 2,
+          "acc": 0.5,
+          "ci95": [
+            0.0945,
+            0.9055
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.2761,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": -8.052,
-          "home_margin_bias": -17.185,
-          "possessions_bias": -4.515,
-          "pf_bias": -3.27,
-          "fta_bias": -12.745,
-          "three_pa_bias": -3.258,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": -6.59,
+          "fused_team_pts_bias": -6.835,
+          "home_margin_bias": -14.9,
+          "possessions_bias": 0.755,
+          "pf_bias": -2.945,
+          "fta_bias": -8.815,
+          "three_pa_bias": -2.858,
+          "tov_bias": -3.637,
+          "orb_bias": -2.338
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 11.565,
-          "pure_total_mae": 22.795
+          "pure_margin_mae": 14.9,
+          "pure_total_mae": 19.31,
+          "pure_total_bias": 13.18,
+          "pure_brier": 0.2799,
+          "pure_win_stats": {
+            "hits": 0,
+            "n": 2,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.6576
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 2,
           "open_margin_mae": 14.5,
           "open_total_mae": 22.0,
           "open_win_acc": 0.5,
-          "model_ats_open_acc": 0.0,
+          "open_win_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.5,
           "model_ats_open_n": 2,
+          "model_ats_open_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_open_acc": 1.0,
-          "model_ou_open_n": 2
+          "model_ou_open_n": 2,
+          "model_ou_open_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 2,
           "vegas_margin_mae": 13.0,
           "vegas_total_mae": 23.5,
           "vegas_win_acc": 0.5,
-          "model_ats_close_acc": 0.0,
-          "model_ats_close_n": 1,
+          "vegas_win_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.5,
+          "model_ats_close_n": 2,
+          "model_ats_close_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_close_acc": 0.5,
-          "model_ou_close_n": 2
+          "model_ou_close_n": 2,
+          "model_ou_close_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 0,
+            "n": 2,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.6576
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.99598,
-          "new": 0.98965,
-          "delta": -0.00633
+          "old": 0.99873,
+          "new": 0.99806,
+          "delta": -0.00067
         },
         "fg2_cal_offset": {
-          "old": 0.00413,
-          "new": 0.01018,
-          "delta": 0.00605
+          "old": 0.00133,
+          "new": 0.00235,
+          "delta": 0.00102
         },
         "fg3_cal_offset": {
-          "old": 0.00304,
-          "new": 0.00749,
-          "delta": 0.00445
+          "old": 0.00104,
+          "new": 0.00183,
+          "delta": 0.00079
         },
         "three_rate_mult": {
-          "old": 0.99866,
-          "new": 0.99223,
-          "delta": -0.00643
+          "old": 1.00197,
+          "new": 0.99905,
+          "delta": -0.00292
         },
         "foul_cal_mult": {
-          "old": 0.98963,
-          "new": 0.95981,
-          "delta": -0.02982
+          "old": 0.99292,
+          "new": 0.97182,
+          "delta": -0.0211
         },
-        "home_court_fg_boost": {
-          "old": 0.01158,
-          "new": 0.01025,
-          "delta": -0.00133
+        "tov_cal_mult": {
+          "old": 0.97361,
+          "new": 0.93534,
+          "delta": -0.03827
         },
-        "home_court_def_boost": {
-          "old": 0.00839,
-          "new": 0.0075,
-          "delta": -0.00089
+        "orb_cal_mult": {
+          "old": 0.98253,
+          "new": 0.9549,
+          "delta": -0.02763
+        },
+        "home_court_boost": {
+          "old": 0.0085,
+          "new": 0.00747,
+          "delta": -0.00103
         }
       }
     },
     {
       "date": "2026-12-06",
       "games": 7,
-      "version_used": "v1.0.2",
-      "version_after": "v1.0.3",
+      "version_used": "v1.0.4495",
+      "version_after": "v1.0.4496",
       "day_metrics": {
         "eval_games": 7,
-        "score_mae": 7.01,
-        "margin_mae": 10.566,
-        "total_mae": 9.949,
-        "win_acc": 0.7143,
-        "brier_score": 0.1903,
+        "score_mae": 6.407,
+        "margin_mae": 11.109,
+        "total_mae": 9.277,
+        "win_acc": 0.5714,
+        "win_stats": {
+          "hits": 4,
+          "n": 7,
+          "acc": 0.5714,
+          "ci95": [
+            0.2505,
+            0.8418
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.2217,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": 0.064,
-          "home_margin_bias": -3.314,
-          "possessions_bias": -2.013,
-          "pf_bias": 1.752,
-          "fta_bias": -4.335,
-          "three_pa_bias": -1.734,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": 1.282,
+          "fused_team_pts_bias": 1.316,
+          "home_margin_bias": -3.95,
+          "possessions_bias": 2.159,
+          "pf_bias": 1.551,
+          "fta_bias": -1.521,
+          "three_pa_bias": -1.291,
+          "tov_bias": -0.382,
+          "orb_bias": -0.406
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 13.663,
-          "pure_total_mae": 9.803
+          "pure_margin_mae": 12.11,
+          "pure_total_mae": 9.187,
+          "pure_total_bias": -2.564,
+          "pure_brier": 0.2294,
+          "pure_win_stats": {
+            "hits": 4,
+            "n": 7,
+            "acc": 0.5714,
+            "ci95": [
+              0.2505,
+              0.8418
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 7,
           "open_margin_mae": 9.786,
           "open_total_mae": 9.5,
           "open_win_acc": 0.7143,
-          "model_ats_open_acc": 0.6667,
-          "model_ats_open_n": 6,
-          "model_ou_open_acc": 0.5,
-          "model_ou_open_n": 6
+          "open_win_stats": {
+            "hits": 5,
+            "n": 7,
+            "acc": 0.7143,
+            "ci95": [
+              0.3589,
+              0.9178
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.4286,
+          "model_ats_open_n": 7,
+          "model_ats_open_stats": {
+            "hits": 3,
+            "n": 7,
+            "acc": 0.4286,
+            "ci95": [
+              0.1582,
+              0.7495
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.6,
+          "model_ou_open_n": 5,
+          "model_ou_open_stats": {
+            "hits": 3,
+            "n": 5,
+            "acc": 0.6,
+            "ci95": [
+              0.2307,
+              0.8824
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 7,
           "vegas_margin_mae": 9.214,
           "vegas_total_mae": 10.357,
           "vegas_win_acc": 0.5714,
-          "model_ats_close_acc": 0.8,
+          "vegas_win_stats": {
+            "hits": 4,
+            "n": 7,
+            "acc": 0.5714,
+            "ci95": [
+              0.2505,
+              0.8418
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.2,
           "model_ats_close_n": 5,
-          "model_ou_close_acc": 0.7143,
-          "model_ou_close_n": 7
+          "model_ats_close_stats": {
+            "hits": 1,
+            "n": 5,
+            "acc": 0.2,
+            "ci95": [
+              0.0362,
+              0.6245
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.5714,
+          "model_ou_close_n": 7,
+          "model_ou_close_stats": {
+            "hits": 4,
+            "n": 7,
+            "acc": 0.5714,
+            "ci95": [
+              0.2505,
+              0.8418
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 3,
+            "n": 5,
+            "acc": 0.6,
+            "ci95": [
+              0.2307,
+              0.8824
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 2,
+            "n": 6,
+            "acc": 0.3333,
+            "ci95": [
+              0.0968,
+              0.7
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.98965,
-          "new": 0.98199,
-          "delta": -0.00766
+          "old": 0.99806,
+          "new": 1.00087,
+          "delta": 0.00281
         },
         "fg2_cal_offset": {
-          "old": 0.01018,
-          "new": 0.01941,
-          "delta": 0.00923
+          "old": 0.00235,
+          "new": 0.00314,
+          "delta": 0.00079
         },
         "fg3_cal_offset": {
-          "old": 0.00749,
-          "new": 0.01429,
-          "delta": 0.0068
+          "old": 0.00183,
+          "new": 0.00245,
+          "delta": 0.00062
         },
         "three_rate_mult": {
-          "old": 0.99223,
-          "new": 0.98057,
-          "delta": -0.01166
+          "old": 0.99905,
+          "new": 0.99163,
+          "delta": -0.00742
         },
         "foul_cal_mult": {
-          "old": 0.95981,
-          "new": 0.93252,
-          "delta": -0.02729
+          "old": 0.97182,
+          "new": 0.9584,
+          "delta": -0.01342
         },
-        "home_court_fg_boost": {
-          "old": 0.01025,
-          "new": 0.00839,
-          "delta": -0.00186
+        "tov_cal_mult": {
+          "old": 0.93534,
+          "new": 0.90386,
+          "delta": -0.03148
         },
-        "home_court_def_boost": {
-          "old": 0.0075,
-          "new": 0.00626,
-          "delta": -0.00124
+        "orb_cal_mult": {
+          "old": 0.9549,
+          "new": 0.9297,
+          "delta": -0.0252
+        },
+        "home_court_boost": {
+          "old": 0.00747,
+          "new": 0.00575,
+          "delta": -0.00172
         }
       }
     },
     {
       "date": "2026-12-07",
       "games": 4,
-      "version_used": "v1.0.3",
-      "version_after": "v1.0.4",
+      "version_used": "v1.0.4496",
+      "version_after": "v1.0.4497",
       "day_metrics": {
         "eval_games": 4,
-        "score_mae": 10.53,
-        "margin_mae": 17.155,
-        "total_mae": 14.73,
-        "win_acc": 0.25,
-        "brier_score": 0.2952,
+        "score_mae": 10.761,
+        "margin_mae": 17.228,
+        "total_mae": 14.538,
+        "win_acc": 0.75,
+        "win_stats": {
+          "hits": 3,
+          "n": 4,
+          "acc": 0.75,
+          "ci95": [
+            0.3006,
+            0.9544
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.2475,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": -0.12,
-          "home_margin_bias": -4.03,
-          "possessions_bias": -0.14,
-          "pf_bias": 2.188,
-          "fta_bias": -0.815,
-          "three_pa_bias": -1.124,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": 0.555,
+          "fused_team_pts_bias": 1.044,
+          "home_margin_bias": -2.815,
+          "possessions_bias": 3.405,
+          "pf_bias": 1.51,
+          "fta_bias": 1.035,
+          "three_pa_bias": -1.99,
+          "tov_bias": 1.044,
+          "orb_bias": 1.289
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 20.618,
-          "pure_total_mae": 10.117
+          "pure_margin_mae": 18.67,
+          "pure_total_mae": 13.84,
+          "pure_total_bias": -1.11,
+          "pure_brier": 0.2689,
+          "pure_win_stats": {
+            "hits": 2,
+            "n": 4,
+            "acc": 0.5,
+            "ci95": [
+              0.15,
+              0.85
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 4,
           "open_margin_mae": 14.75,
           "open_total_mae": 15.75,
           "open_win_acc": 0.75,
-          "model_ats_open_acc": 0.3333,
-          "model_ats_open_n": 3,
-          "model_ou_open_acc": 0.5,
-          "model_ou_open_n": 4
+          "open_win_stats": {
+            "hits": 3,
+            "n": 4,
+            "acc": 0.75,
+            "ci95": [
+              0.3006,
+              0.9544
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.0,
+          "model_ats_open_n": 4,
+          "model_ats_open_stats": {
+            "hits": 0,
+            "n": 4,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.4899
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 1.0,
+          "model_ou_open_n": 1,
+          "model_ou_open_stats": {
+            "hits": 1,
+            "n": 1,
+            "acc": 1.0,
+            "ci95": [
+              0.2065,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 4,
           "vegas_margin_mae": 14.0,
           "vegas_total_mae": 14.5,
           "vegas_win_acc": 0.75,
-          "model_ats_close_acc": 0.5,
+          "vegas_win_stats": {
+            "hits": 3,
+            "n": 4,
+            "acc": 0.75,
+            "ci95": [
+              0.3006,
+              0.9544
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.25,
           "model_ats_close_n": 4,
+          "model_ats_close_stats": {
+            "hits": 1,
+            "n": 4,
+            "acc": 0.25,
+            "ci95": [
+              0.0456,
+              0.6994
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_close_acc": 0.5,
-          "model_ou_close_n": 4
+          "model_ou_close_n": 4,
+          "model_ou_close_stats": {
+            "hits": 2,
+            "n": 4,
+            "acc": 0.5,
+            "ci95": [
+              0.15,
+              0.85
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 0,
+            "n": 3,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.5615
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 1,
+            "n": 4,
+            "acc": 0.25,
+            "ci95": [
+              0.0456,
+              0.6994
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.98199,
-          "new": 0.97528,
-          "delta": -0.00671
+          "old": 1.00087,
+          "new": 1.00586,
+          "delta": 0.00499
         },
         "fg2_cal_offset": {
-          "old": 0.01941,
-          "new": 0.02765,
-          "delta": 0.00824
+          "old": 0.00314,
+          "new": 0.00222,
+          "delta": -0.00092
         },
         "fg3_cal_offset": {
-          "old": 0.01429,
-          "new": 0.02036,
-          "delta": 0.00607
+          "old": 0.00245,
+          "new": 0.00173,
+          "delta": -0.00072
         },
         "three_rate_mult": {
-          "old": 0.98057,
-          "new": 0.96828,
-          "delta": -0.01229
+          "old": 0.99163,
+          "new": 0.9812,
+          "delta": -0.01043
         },
         "foul_cal_mult": {
-          "old": 0.93252,
-          "new": 0.91224,
-          "delta": -0.02028
+          "old": 0.9584,
+          "new": 0.95127,
+          "delta": -0.00713
         },
-        "home_court_fg_boost": {
-          "old": 0.00839,
-          "new": 0.00625,
-          "delta": -0.00214
+        "tov_cal_mult": {
+          "old": 0.90386,
+          "new": 0.88199,
+          "delta": -0.02187
         },
-        "home_court_def_boost": {
-          "old": 0.00626,
-          "new": 0.00483,
-          "delta": -0.00143
+        "orb_cal_mult": {
+          "old": 0.9297,
+          "new": 0.91627,
+          "delta": -0.01343
         },
-        "defense_impact_weight": {
-          "old": 0.85,
-          "new": 0.82511,
-          "delta": -0.02489
-        },
-        "team_residual_weight": {
-          "old": 0.65,
-          "new": 0.62809,
-          "delta": -0.02191
+        "home_court_boost": {
+          "old": 0.00575,
+          "new": 0.00392,
+          "delta": -0.00183
         },
         "market_spread_prior_weight": {
-          "old": 0.45,
-          "new": 0.49978,
-          "delta": 0.04978
+          "old": 0.35,
+          "new": 0.41116,
+          "delta": 0.06116
         },
         "market_total_prior_weight": {
-          "old": 0.45,
-          "new": 0.47276,
-          "delta": 0.02276
+          "old": 0.35,
+          "new": 0.33677,
+          "delta": -0.01323
         }
       }
     },
     {
       "date": "2026-12-08",
       "games": 2,
-      "version_used": "v1.0.4",
-      "version_after": "v1.0.5",
+      "version_used": "v1.0.4497",
+      "version_after": "v1.0.4498",
       "day_metrics": {
         "eval_games": 2,
-        "score_mae": 10.185,
-        "margin_mae": 14.17,
-        "total_mae": 17.24,
+        "score_mae": 9.445,
+        "margin_mae": 13.37,
+        "total_mae": 16.58,
         "win_acc": 1.0,
-        "brier_score": 0.2025,
+        "win_stats": {
+          "hits": 2,
+          "n": 2,
+          "acc": 1.0,
+          "ci95": [
+            0.3424,
+            1.0
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.1941,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": -8.62,
-          "home_margin_bias": -14.17,
-          "possessions_bias": 0.05,
-          "pf_bias": 3.84,
-          "fta_bias": -0.055,
-          "three_pa_bias": 6.77,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": -10.49,
+          "fused_team_pts_bias": -8.29,
+          "home_margin_bias": -15.84,
+          "possessions_bias": 1.705,
+          "pf_bias": 2.86,
+          "fta_bias": 1.737,
+          "three_pa_bias": 5.09,
+          "tov_bias": 0.208,
+          "orb_bias": -0.545
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 11.03,
-          "pure_total_mae": 19.23
+          "pure_margin_mae": 15.84,
+          "pure_total_mae": 20.98,
+          "pure_total_bias": 20.98,
+          "pure_brier": 0.2526,
+          "pure_win_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 2,
           "open_margin_mae": 10.0,
           "open_total_mae": 8.0,
           "open_win_acc": 1.0,
+          "open_win_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
           "model_ats_open_acc": 0.0,
           "model_ats_open_n": 2,
+          "model_ats_open_stats": {
+            "hits": 0,
+            "n": 2,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.6576
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_open_acc": 0.5,
-          "model_ou_open_n": 2
+          "model_ou_open_n": 2,
+          "model_ou_open_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 2,
           "vegas_margin_mae": 8.5,
           "vegas_total_mae": 14.0,
           "vegas_win_acc": 1.0,
+          "vegas_win_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
           "model_ats_close_acc": 0.0,
           "model_ats_close_n": 2,
+          "model_ats_close_stats": {
+            "hits": 0,
+            "n": 2,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.6576
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_close_acc": 0.5,
-          "model_ou_close_n": 2
+          "model_ou_close_n": 2,
+          "model_ou_close_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 0,
+            "n": 2,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.6576
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.97528,
-          "new": 0.96902,
-          "delta": -0.00626
+          "old": 1.00586,
+          "new": 1.01113,
+          "delta": 0.00527
         },
         "fg2_cal_offset": {
-          "old": 0.02765,
-          "new": 0.03367,
-          "delta": 0.00602
+          "old": 0.00222,
+          "new": -0.0012,
+          "delta": -0.00342
         },
         "fg3_cal_offset": {
-          "old": 0.02036,
-          "new": 0.0248,
-          "delta": 0.00444
+          "old": 0.00173,
+          "new": -0.00093,
+          "delta": -0.00266
         },
         "three_rate_mult": {
-          "old": 0.96828,
-          "new": 0.9631,
-          "delta": -0.00518
+          "old": 0.9812,
+          "new": 0.97627,
+          "delta": -0.00493
         },
         "foul_cal_mult": {
-          "old": 0.91224,
-          "new": 0.89688,
-          "delta": -0.01536
+          "old": 0.95127,
+          "new": 0.9484,
+          "delta": -0.00287
         },
-        "home_court_fg_boost": {
-          "old": 0.00625,
-          "new": 0.00336,
-          "delta": -0.00289
+        "tov_cal_mult": {
+          "old": 0.88199,
+          "new": 0.86202,
+          "delta": -0.01997
         },
-        "home_court_def_boost": {
-          "old": 0.00483,
-          "new": 0.0029,
-          "delta": -0.00193
+        "orb_cal_mult": {
+          "old": 0.91627,
+          "new": 0.90206,
+          "delta": -0.01421
         },
-        "defense_impact_weight": {
-          "old": 0.82511,
-          "new": 0.79872,
-          "delta": -0.02639
-        },
-        "team_residual_weight": {
-          "old": 0.62809,
-          "new": 0.60487,
-          "delta": -0.02322
+        "home_court_boost": {
+          "old": 0.00392,
+          "new": 0.0013,
+          "delta": -0.00262
         },
         "market_spread_prior_weight": {
-          "old": 0.49978,
-          "new": 0.54506,
-          "delta": 0.04528
+          "old": 0.41116,
+          "new": 0.46678,
+          "delta": 0.05562
         },
         "market_total_prior_weight": {
-          "old": 0.47276,
-          "new": 0.52211,
-          "delta": 0.04935
+          "old": 0.33677,
+          "new": 0.40361,
+          "delta": 0.06684
         }
       }
     },
     {
       "date": "2026-12-10",
       "games": 13,
-      "version_used": "v1.0.5",
-      "version_after": "v1.0.6",
+      "version_used": "v1.0.4498",
+      "version_after": "v1.0.4499",
       "day_metrics": {
         "eval_games": 13,
-        "score_mae": 10.189,
-        "margin_mae": 15.002,
-        "total_mae": 12.462,
-        "win_acc": 0.6154,
-        "brier_score": 0.274,
-        "spread_slope": 0.677,
-        "bias": {
-          "team_pts_bias": -0.329,
-          "home_margin_bias": 5.105,
-          "possessions_bias": 0.948,
-          "pf_bias": 1.784,
-          "fta_bias": -2.105,
-          "three_pa_bias": 3.701,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+        "score_mae": 10.064,
+        "margin_mae": 15.274,
+        "total_mae": 13.371,
+        "win_acc": 0.5385,
+        "win_stats": {
+          "hits": 7,
+          "n": 13,
+          "acc": 0.5385,
+          "ci95": [
+            0.2914,
+            0.7679
+          ],
+          "sample_note": "样本太小，不能说明有优势"
         },
+        "brier_score": 0.2752,
+        "spread_slope": 0.918,
+        "bias": {
+          "team_pts_bias": -1.121,
+          "fused_team_pts_bias": 0.082,
+          "home_margin_bias": 4.759,
+          "possessions_bias": 2.065,
+          "pf_bias": 0.037,
+          "fta_bias": -1.821,
+          "three_pa_bias": 2.283,
+          "tov_bias": 1.713,
+          "orb_bias": 1.189
+        },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 15.887,
-          "pure_total_mae": 15.236
+          "pure_margin_mae": 15.424,
+          "pure_total_mae": 13.596,
+          "pure_total_bias": 2.242,
+          "pure_brier": 0.2774,
+          "pure_win_stats": {
+            "hits": 7,
+            "n": 13,
+            "acc": 0.5385,
+            "ci95": [
+              0.2914,
+              0.7679
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": 0.671,
+          "pure_vs_close_total_p": 0.582
         },
         "opening_line_benchmark": {
           "games_with_open": 13,
           "open_margin_mae": 15.654,
           "open_total_mae": 13.038,
           "open_win_acc": 0.5385,
-          "model_ats_open_acc": 0.6154,
-          "model_ats_open_n": 13,
-          "model_ou_open_acc": 0.6667,
-          "model_ou_open_n": 12
+          "open_win_stats": {
+            "hits": 7,
+            "n": 13,
+            "acc": 0.5385,
+            "ci95": [
+              0.2914,
+              0.7679
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.625,
+          "model_ats_open_n": 8,
+          "model_ats_open_stats": {
+            "hits": 5,
+            "n": 8,
+            "acc": 0.625,
+            "ci95": [
+              0.3057,
+              0.8632
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.4545,
+          "model_ou_open_n": 11,
+          "model_ou_open_stats": {
+            "hits": 5,
+            "n": 11,
+            "acc": 0.4545,
+            "ci95": [
+              0.2127,
+              0.7199
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 13,
           "vegas_margin_mae": 15.808,
           "vegas_total_mae": 12.5,
           "vegas_win_acc": 0.4615,
-          "model_ats_close_acc": 0.6667,
-          "model_ats_close_n": 12,
-          "model_ou_close_acc": 0.6154,
-          "model_ou_close_n": 13
+          "vegas_win_stats": {
+            "hits": 6,
+            "n": 13,
+            "acc": 0.4615,
+            "ci95": [
+              0.2321,
+              0.7086
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.6364,
+          "model_ats_close_n": 11,
+          "model_ats_close_stats": {
+            "hits": 7,
+            "n": 11,
+            "acc": 0.6364,
+            "ci95": [
+              0.3538,
+              0.8483
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.5385,
+          "model_ou_close_n": 13,
+          "model_ou_close_stats": {
+            "hits": 7,
+            "n": 13,
+            "acc": 0.5385,
+            "ci95": [
+              0.2914,
+              0.7679
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 3,
+            "n": 6,
+            "acc": 0.5,
+            "ci95": [
+              0.1876,
+              0.8124
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 5,
+            "n": 8,
+            "acc": 0.625,
+            "ci95": [
+              0.3057,
+              0.8632
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.96902,
-          "new": 0.96615,
-          "delta": -0.00287
+          "old": 1.01113,
+          "new": 1.01817,
+          "delta": 0.00704
         },
         "fg2_cal_offset": {
-          "old": 0.03367,
-          "new": 0.03812,
-          "delta": 0.00445
+          "old": -0.0012,
+          "new": -0.0053,
+          "delta": -0.0041
         },
         "fg3_cal_offset": {
-          "old": 0.0248,
-          "new": 0.02808,
-          "delta": 0.00328
+          "old": -0.00093,
+          "new": -0.00412,
+          "delta": -0.00319
         },
         "three_rate_mult": {
-          "old": 0.9631,
-          "new": 0.97528,
-          "delta": 0.01218
+          "old": 0.97627,
+          "new": 0.98272,
+          "delta": 0.00645
         },
         "foul_cal_mult": {
-          "old": 0.89688,
-          "new": 0.88715,
-          "delta": -0.00973
+          "old": 0.9484,
+          "new": 0.94097,
+          "delta": -0.00743
         },
-        "home_court_fg_boost": {
-          "old": 0.00336,
-          "new": 0.00279,
-          "delta": -0.00057
-        },
-        "home_court_def_boost": {
-          "old": 0.0029,
-          "new": 0.00252,
-          "delta": -0.00038
-        },
-        "defense_impact_weight": {
-          "old": 0.79872,
-          "new": 0.76591,
-          "delta": -0.03281
-        },
-        "team_residual_weight": {
-          "old": 0.60487,
-          "new": 0.576,
-          "delta": -0.02887
+        "home_court_boost": {
+          "old": 0.0013,
+          "new": 0.0007,
+          "delta": -0.0006
         },
         "market_spread_prior_weight": {
-          "old": 0.54506,
-          "new": 0.59286,
-          "delta": 0.0478
+          "old": 0.46678,
+          "new": 0.52551,
+          "delta": 0.05873
         },
         "market_total_prior_weight": {
-          "old": 0.52211,
-          "new": 0.57421,
-          "delta": 0.0521
+          "old": 0.40361,
+          "new": 0.47418,
+          "delta": 0.07057
         }
       }
     },
     {
       "date": "2026-12-11",
       "games": 1,
-      "version_used": "v1.0.6",
-      "version_after": "v1.0.7",
+      "version_used": "v1.0.4499",
+      "version_after": "v1.0.4500",
       "day_metrics": {
         "eval_games": 1,
-        "score_mae": 18.64,
-        "margin_mae": 13.28,
-        "total_mae": 37.28,
+        "score_mae": 18.955,
+        "margin_mae": 12.47,
+        "total_mae": 37.91,
         "win_acc": 0.0,
-        "brier_score": 0.36,
+        "win_stats": {
+          "hits": 0,
+          "n": 1,
+          "acc": 0.0,
+          "ci95": [
+            0.0,
+            0.7935
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.3058,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": -18.64,
-          "home_margin_bias": 13.28,
-          "possessions_bias": -4.57,
-          "pf_bias": 2.035,
-          "fta_bias": -8.475,
-          "three_pa_bias": 4.865,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": -21.22,
+          "fused_team_pts_bias": -18.955,
+          "home_margin_bias": 12.36,
+          "possessions_bias": -5.99,
+          "pf_bias": 1.04,
+          "fta_bias": -6.86,
+          "three_pa_bias": 2.055,
+          "tov_bias": -4.715,
+          "orb_bias": -1.065
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 13.33,
-          "pure_total_mae": 51.47
+          "pure_margin_mae": 12.36,
+          "pure_total_mae": 42.44,
+          "pure_total_bias": 42.44,
+          "pure_brier": 0.3204,
+          "pure_win_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 1,
           "open_margin_mae": 12.5,
           "open_total_mae": 32.5,
           "open_win_acc": 0.0,
-          "model_ats_open_acc": 0.0,
-          "model_ats_open_n": 1,
+          "open_win_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": null,
+          "model_ats_open_n": 0,
+          "model_ats_open_stats": {
+            "hits": 0,
+            "n": 0,
+            "acc": null,
+            "ci95": null,
+            "sample_note": "样本太小，不能说明有优势"
+          },
           "model_ou_open_acc": 0.0,
-          "model_ou_open_n": 1
+          "model_ou_open_n": 1,
+          "model_ou_open_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 1,
           "vegas_margin_mae": 12.5,
           "vegas_total_mae": 35.5,
           "vegas_win_acc": 0.0,
-          "model_ats_close_acc": 0.0,
-          "model_ats_close_n": 1,
+          "vegas_win_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": null,
+          "model_ats_close_n": 0,
+          "model_ats_close_stats": {
+            "hits": 0,
+            "n": 0,
+            "acc": null,
+            "ci95": null,
+            "sample_note": "样本太小，不能说明有优势"
+          },
           "model_ou_close_acc": 0.0,
-          "model_ou_close_n": 1
+          "model_ou_close_n": 1,
+          "model_ou_close_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 0,
+            "n": 0,
+            "acc": null,
+            "ci95": null,
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 1,
+            "n": 1,
+            "acc": 1.0,
+            "ci95": [
+              0.2065,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.96615,
-          "new": 0.96279,
-          "delta": -0.00336
+          "old": 1.01817,
+          "new": 1.02433,
+          "delta": 0.00616
         },
         "fg2_cal_offset": {
-          "old": 0.03812,
-          "new": 0.04201,
-          "delta": 0.00389
+          "old": -0.0053,
+          "new": -0.00989,
+          "delta": -0.00459
         },
         "fg3_cal_offset": {
-          "old": 0.02808,
-          "new": 0.03095,
-          "delta": 0.00287
+          "old": -0.00412,
+          "new": -0.00769,
+          "delta": -0.00357
         },
         "three_rate_mult": {
-          "old": 0.97528,
-          "new": 0.98875,
-          "delta": 0.01347
+          "old": 0.98272,
+          "new": 0.9897,
+          "delta": 0.00698
         },
         "foul_cal_mult": {
-          "old": 0.88715,
-          "new": 0.87627,
-          "delta": -0.01088
+          "old": 0.94097,
+          "new": 0.93245,
+          "delta": -0.00852
         },
-        "home_court_fg_boost": {
-          "old": 0.00279,
-          "new": 0.00252,
-          "delta": -0.00027
-        },
-        "home_court_def_boost": {
-          "old": 0.00252,
-          "new": 0.00234,
-          "delta": -0.00018
-        },
-        "defense_impact_weight": {
-          "old": 0.76591,
-          "new": 0.73276,
-          "delta": -0.03315
-        },
-        "team_residual_weight": {
-          "old": 0.576,
-          "new": 0.54683,
-          "delta": -0.02917
+        "home_court_boost": {
+          "old": 0.0007,
+          "new": 0.00036,
+          "delta": -0.00034
         },
         "market_spread_prior_weight": {
-          "old": 0.59286,
-          "new": 0.6321,
-          "delta": 0.03924
+          "old": 0.52551,
+          "new": 0.57372,
+          "delta": 0.04821
         },
         "market_total_prior_weight": {
-          "old": 0.57421,
-          "new": 0.61698,
-          "delta": 0.04277
+          "old": 0.47418,
+          "new": 0.53212,
+          "delta": 0.05794
         }
       }
     },
     {
       "date": "2026-12-12",
       "games": 8,
-      "version_used": "v1.0.7",
-      "version_after": "v1.0.8",
+      "version_used": "v1.0.4500",
+      "version_after": "v1.0.4501",
       "day_metrics": {
         "eval_games": 8,
-        "score_mae": 11.436,
-        "margin_mae": 9.76,
-        "total_mae": 18.963,
-        "win_acc": 0.875,
-        "brier_score": 0.1793,
-        "spread_slope": 2.242,
-        "bias": {
-          "team_pts_bias": -1.217,
-          "home_margin_bias": -4.397,
-          "possessions_bias": 2.026,
-          "pf_bias": 1.512,
-          "fta_bias": -0.922,
-          "three_pa_bias": 2.659,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+        "score_mae": 11.313,
+        "margin_mae": 11.344,
+        "total_mae": 18.229,
+        "win_acc": 0.625,
+        "win_stats": {
+          "hits": 5,
+          "n": 8,
+          "acc": 0.625,
+          "ci95": [
+            0.3057,
+            0.8632
+          ],
+          "sample_note": "样本太小，不能说明有优势"
         },
+        "brier_score": 0.21,
+        "spread_slope": 3.167,
+        "bias": {
+          "team_pts_bias": -0.424,
+          "fused_team_pts_bias": 0.316,
+          "home_margin_bias": -3.885,
+          "possessions_bias": 1.692,
+          "pf_bias": -0.994,
+          "fta_bias": -1.899,
+          "three_pa_bias": 1.405,
+          "tov_bias": 1.611,
+          "orb_bias": -1.112
+        },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 10.286,
-          "pure_total_mae": 17.099
+          "pure_margin_mae": 10.393,
+          "pure_total_mae": 18.295,
+          "pure_total_bias": 0.847,
+          "pure_brier": 0.1956,
+          "pure_win_stats": {
+            "hits": 5,
+            "n": 8,
+            "acc": 0.625,
+            "ci95": [
+              0.3057,
+              0.8632
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": 0.456,
+          "pure_vs_close_total_p": 0.9795
         },
         "opening_line_benchmark": {
           "games_with_open": 8,
           "open_margin_mae": 12.0,
           "open_total_mae": 18.5,
           "open_win_acc": 0.5,
-          "model_ats_open_acc": 0.8333,
-          "model_ats_open_n": 6,
+          "open_win_stats": {
+            "hits": 4,
+            "n": 8,
+            "acc": 0.5,
+            "ci95": [
+              0.2152,
+              0.7848
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.8,
+          "model_ats_open_n": 5,
+          "model_ats_open_stats": {
+            "hits": 4,
+            "n": 5,
+            "acc": 0.8,
+            "ci95": [
+              0.3755,
+              0.9638
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_open_acc": 0.5,
-          "model_ou_open_n": 8
+          "model_ou_open_n": 6,
+          "model_ou_open_stats": {
+            "hits": 3,
+            "n": 6,
+            "acc": 0.5,
+            "ci95": [
+              0.1876,
+              0.8124
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 8,
           "vegas_margin_mae": 11.75,
           "vegas_total_mae": 18.375,
           "vegas_win_acc": 0.625,
-          "model_ats_close_acc": 0.75,
-          "model_ats_close_n": 8,
-          "model_ou_close_acc": 0.4286,
-          "model_ou_close_n": 7
+          "vegas_win_stats": {
+            "hits": 5,
+            "n": 8,
+            "acc": 0.625,
+            "ci95": [
+              0.3057,
+              0.8632
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.5714,
+          "model_ats_close_n": 7,
+          "model_ats_close_stats": {
+            "hits": 4,
+            "n": 7,
+            "acc": 0.5714,
+            "ci95": [
+              0.2505,
+              0.8418
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.5714,
+          "model_ou_close_n": 7,
+          "model_ou_close_stats": {
+            "hits": 4,
+            "n": 7,
+            "acc": 0.5714,
+            "ci95": [
+              0.2505,
+              0.8418
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 2,
+            "n": 4,
+            "acc": 0.5,
+            "ci95": [
+              0.15,
+              0.85
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 2,
+            "n": 7,
+            "acc": 0.2857,
+            "ci95": [
+              0.0822,
+              0.6411
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.96279,
-          "new": 0.96162,
-          "delta": -0.00117
+          "old": 1.02433,
+          "new": 1.03095,
+          "delta": 0.00662
         },
         "fg2_cal_offset": {
-          "old": 0.04201,
-          "new": 0.04403,
-          "delta": 0.00202
+          "old": -0.00989,
+          "new": -0.01415,
+          "delta": -0.00426
         },
         "fg3_cal_offset": {
-          "old": 0.03095,
-          "new": 0.03244,
-          "delta": 0.00149
+          "old": -0.00769,
+          "new": -0.011,
+          "delta": -0.00331
         },
         "three_rate_mult": {
-          "old": 0.98875,
-          "new": 1.00599,
-          "delta": 0.01724
+          "old": 0.9897,
+          "new": 0.99875,
+          "delta": 0.00905
         },
         "foul_cal_mult": {
-          "old": 0.87627,
-          "new": 0.8689,
-          "delta": -0.00737
+          "old": 0.93245,
+          "new": 0.92011,
+          "delta": -0.01234
         },
-        "home_court_fg_boost": {
-          "old": 0.00252,
-          "new": 0.00164,
-          "delta": -0.00088
+        "tov_cal_mult": {
+          "old": 0.86202,
+          "new": 0.87141,
+          "delta": 0.00939
         },
-        "home_court_def_boost": {
-          "old": 0.00234,
-          "new": 0.00175,
-          "delta": -0.00059
-        },
-        "defense_impact_weight": {
-          "old": 0.73276,
-          "new": 0.69735,
-          "delta": -0.03541
-        },
-        "team_residual_weight": {
-          "old": 0.54683,
-          "new": 0.51567,
-          "delta": -0.03116
+        "home_court_boost": {
+          "old": 0.00036,
+          "new": 0.0,
+          "delta": -0.00036
         },
         "market_spread_prior_weight": {
-          "old": 0.6321,
-          "new": 0.66608,
-          "delta": 0.03398
+          "old": 0.57372,
+          "new": 0.61546,
+          "delta": 0.04174
         },
         "market_total_prior_weight": {
-          "old": 0.61698,
-          "new": 0.65402,
-          "delta": 0.03704
+          "old": 0.53212,
+          "new": 0.58228,
+          "delta": 0.05016
         }
       }
     },
     {
       "date": "2026-12-13",
       "games": 6,
-      "version_used": "v1.0.8",
-      "version_after": "v1.0.9",
+      "version_used": "v1.0.4501",
+      "version_after": "v1.0.4502",
       "day_metrics": {
         "eval_games": 6,
-        "score_mae": 5.297,
-        "margin_mae": 9.725,
-        "total_mae": 5.505,
+        "score_mae": 4.785,
+        "margin_mae": 8.693,
+        "total_mae": 5.49,
         "win_acc": 0.6667,
-        "brier_score": 0.2348,
+        "win_stats": {
+          "hits": 4,
+          "n": 6,
+          "acc": 0.6667,
+          "ci95": [
+            0.3,
+            0.9032
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.2168,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": -0.449,
-          "home_margin_bias": 3.708,
-          "possessions_bias": 4.12,
-          "pf_bias": 4.838,
-          "fta_bias": 1.224,
-          "three_pa_bias": 1.062,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": -2.009,
+          "fused_team_pts_bias": 0.083,
+          "home_margin_bias": 3.818,
+          "possessions_bias": 2.042,
+          "pf_bias": 2.683,
+          "fta_bias": 0.893,
+          "three_pa_bias": -1.845,
+          "tov_bias": 1.342,
+          "orb_bias": -2.102
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 9.638,
-          "pure_total_mae": 10.292
+          "pure_margin_mae": 10.068,
+          "pure_total_mae": 6.798,
+          "pure_total_bias": 4.018,
+          "pure_brier": 0.226,
+          "pure_win_stats": {
+            "hits": 4,
+            "n": 6,
+            "acc": 0.6667,
+            "ci95": [
+              0.3,
+              0.9032
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 6,
           "open_margin_mae": 7.833,
           "open_total_mae": 5.5,
           "open_win_acc": 0.6667,
-          "model_ats_open_acc": 0.0,
-          "model_ats_open_n": 3,
-          "model_ou_open_acc": 0.6,
-          "model_ou_open_n": 5
+          "open_win_stats": {
+            "hits": 4,
+            "n": 6,
+            "acc": 0.6667,
+            "ci95": [
+              0.3,
+              0.9032
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.4,
+          "model_ats_open_n": 5,
+          "model_ats_open_stats": {
+            "hits": 2,
+            "n": 5,
+            "acc": 0.4,
+            "ci95": [
+              0.1176,
+              0.7693
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.6667,
+          "model_ou_open_n": 6,
+          "model_ou_open_stats": {
+            "hits": 4,
+            "n": 6,
+            "acc": 0.6667,
+            "ci95": [
+              0.3,
+              0.9032
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 6,
           "vegas_margin_mae": 8.333,
           "vegas_total_mae": 5.167,
           "vegas_win_acc": 0.6667,
-          "model_ats_close_acc": 0.1667,
-          "model_ats_close_n": 6,
+          "vegas_win_stats": {
+            "hits": 4,
+            "n": 6,
+            "acc": 0.6667,
+            "ci95": [
+              0.3,
+              0.9032
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.5,
+          "model_ats_close_n": 4,
+          "model_ats_close_stats": {
+            "hits": 2,
+            "n": 4,
+            "acc": 0.5,
+            "ci95": [
+              0.15,
+              0.85
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_close_acc": 0.5,
-          "model_ou_close_n": 6
+          "model_ou_close_n": 4,
+          "model_ou_close_stats": {
+            "hits": 2,
+            "n": 4,
+            "acc": 0.5,
+            "ci95": [
+              0.15,
+              0.85
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 5,
+            "n": 5,
+            "acc": 1.0,
+            "ci95": [
+              0.5655,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 3,
+            "n": 6,
+            "acc": 0.5,
+            "ci95": [
+              0.1876,
+              0.8124
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.96162,
-          "new": 0.96287,
-          "delta": 0.00125
+          "old": 1.03095,
+          "new": 1.03803,
+          "delta": 0.00708
+        },
+        "fg2_cal_offset": {
+          "old": -0.01415,
+          "new": -0.01943,
+          "delta": -0.00528
+        },
+        "fg3_cal_offset": {
+          "old": -0.011,
+          "new": -0.01511,
+          "delta": -0.00411
         },
         "three_rate_mult": {
-          "old": 1.00599,
-          "new": 1.02305,
-          "delta": 0.01706
+          "old": 0.99875,
+          "new": 1.00411,
+          "delta": 0.00536
         },
         "foul_cal_mult": {
-          "old": 0.8689,
-          "new": 0.87089,
-          "delta": 0.00199
+          "old": 0.92011,
+          "new": 0.91384,
+          "delta": -0.00627
         },
-        "home_court_fg_boost": {
-          "old": 0.00164,
-          "new": 0.00122,
-          "delta": -0.00042
+        "tov_cal_mult": {
+          "old": 0.87141,
+          "new": 0.88486,
+          "delta": 0.01345
         },
-        "home_court_def_boost": {
-          "old": 0.00175,
-          "new": 0.00147,
-          "delta": -0.00028
-        },
-        "defense_impact_weight": {
-          "old": 0.69735,
-          "new": 0.66064,
-          "delta": -0.03671
-        },
-        "team_residual_weight": {
-          "old": 0.51567,
-          "new": 0.48337,
-          "delta": -0.0323
+        "orb_cal_mult": {
+          "old": 0.90206,
+          "new": 0.88898,
+          "delta": -0.01308
         },
         "market_spread_prior_weight": {
-          "old": 0.66608,
-          "new": 0.69417,
-          "delta": 0.02809
+          "old": 0.61546,
+          "new": 0.64997,
+          "delta": 0.03451
         },
         "market_total_prior_weight": {
-          "old": 0.65402,
-          "new": 0.68464,
-          "delta": 0.03062
+          "old": 0.58228,
+          "new": 0.62375,
+          "delta": 0.04147
         }
       }
     },
     {
       "date": "2026-12-14",
       "games": 11,
-      "version_used": "v1.0.9",
-      "version_after": "v1.0.10",
+      "version_used": "v1.0.4502",
+      "version_after": "v1.0.4503",
       "day_metrics": {
         "eval_games": 11,
-        "score_mae": 7.752,
-        "margin_mae": 11.565,
-        "total_mae": 11.702,
-        "win_acc": 0.7273,
-        "brier_score": 0.2112,
-        "spread_slope": 0.861,
-        "bias": {
-          "team_pts_bias": 2.733,
-          "home_margin_bias": 8.616,
-          "possessions_bias": 1.059,
-          "pf_bias": 2.243,
-          "fta_bias": -1.88,
-          "three_pa_bias": 2.939,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+        "score_mae": 8.617,
+        "margin_mae": 11.327,
+        "total_mae": 13.073,
+        "win_acc": 0.4545,
+        "win_stats": {
+          "hits": 5,
+          "n": 11,
+          "acc": 0.4545,
+          "ci95": [
+            0.2127,
+            0.7199
+          ],
+          "sample_note": "样本太小，不能说明有优势"
         },
+        "brier_score": 0.2131,
+        "spread_slope": 0.885,
+        "bias": {
+          "team_pts_bias": 2.276,
+          "fused_team_pts_bias": 3.75,
+          "home_margin_bias": 8.88,
+          "possessions_bias": -1.319,
+          "pf_bias": -0.057,
+          "fta_bias": -2.498,
+          "three_pa_bias": 0.464,
+          "tov_bias": -0.065,
+          "orb_bias": -1.415
+        },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 10.902,
-          "pure_total_mae": 15.667
+          "pure_margin_mae": 11.284,
+          "pure_total_mae": 13.187,
+          "pure_total_bias": -4.553,
+          "pure_brier": 0.2005,
+          "pure_win_stats": {
+            "hits": 7,
+            "n": 11,
+            "acc": 0.6364,
+            "ci95": [
+              0.3538,
+              0.8483
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": 0.682,
+          "pure_vs_close_total_p": 0.938
         },
         "opening_line_benchmark": {
           "games_with_open": 11,
           "open_margin_mae": 11.409,
           "open_total_mae": 13.409,
           "open_win_acc": 0.5455,
-          "model_ats_open_acc": 0.3636,
-          "model_ats_open_n": 11,
-          "model_ou_open_acc": 0.8182,
-          "model_ou_open_n": 11
+          "open_win_stats": {
+            "hits": 6,
+            "n": 11,
+            "acc": 0.5455,
+            "ci95": [
+              0.2801,
+              0.7873
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.5714,
+          "model_ats_open_n": 7,
+          "model_ats_open_stats": {
+            "hits": 4,
+            "n": 7,
+            "acc": 0.5714,
+            "ci95": [
+              0.2505,
+              0.8418
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.5455,
+          "model_ou_open_n": 11,
+          "model_ou_open_stats": {
+            "hits": 6,
+            "n": 11,
+            "acc": 0.5455,
+            "ci95": [
+              0.2801,
+              0.7873
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 11,
           "vegas_margin_mae": 10.864,
           "vegas_total_mae": 13.045,
           "vegas_win_acc": 0.7273,
-          "model_ats_close_acc": 0.3636,
-          "model_ats_close_n": 11,
-          "model_ou_close_acc": 0.7273,
-          "model_ou_close_n": 11
+          "vegas_win_stats": {
+            "hits": 8,
+            "n": 11,
+            "acc": 0.7273,
+            "ci95": [
+              0.4344,
+              0.9025
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.3,
+          "model_ats_close_n": 10,
+          "model_ats_close_stats": {
+            "hits": 3,
+            "n": 10,
+            "acc": 0.3,
+            "ci95": [
+              0.1078,
+              0.6032
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.6667,
+          "model_ou_close_n": 9,
+          "model_ou_close_stats": {
+            "hits": 6,
+            "n": 9,
+            "acc": 0.6667,
+            "ci95": [
+              0.3542,
+              0.8794
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 5,
+            "n": 7,
+            "acc": 0.7143,
+            "ci95": [
+              0.3589,
+              0.9178
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 8,
+            "n": 11,
+            "acc": 0.7273,
+            "ci95": [
+              0.4344,
+              0.9025
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.96287,
-          "new": 0.96484,
-          "delta": 0.00197
+          "old": 1.03803,
+          "new": 1.04287,
+          "delta": 0.00484
         },
         "fg2_cal_offset": {
-          "old": 0.04395,
-          "new": 0.04531,
-          "delta": 0.00136
+          "old": -0.01943,
+          "new": -0.0213,
+          "delta": -0.00187
         },
         "fg3_cal_offset": {
-          "old": 0.03238,
-          "new": 0.03338,
-          "delta": 0.001
+          "old": -0.01511,
+          "new": -0.01656,
+          "delta": -0.00145
         },
         "three_rate_mult": {
-          "old": 1.02305,
-          "new": 1.04411,
-          "delta": 0.02106
+          "old": 1.00411,
+          "new": 1.0097,
+          "delta": 0.00559
         },
         "foul_cal_mult": {
-          "old": 0.87089,
-          "new": 0.87458,
-          "delta": 0.00369
+          "old": 0.91384,
+          "new": 0.90437,
+          "delta": -0.00947
         },
-        "home_court_fg_boost": {
-          "old": 0.00122,
-          "new": 0.00218,
-          "delta": 0.00096
+        "tov_cal_mult": {
+          "old": 0.88486,
+          "new": 0.8958,
+          "delta": 0.01094
         },
-        "home_court_def_boost": {
-          "old": 0.00147,
-          "new": 0.00211,
-          "delta": 0.00064
+        "orb_cal_mult": {
+          "old": 0.88898,
+          "new": 0.86758,
+          "delta": -0.0214
         },
-        "defense_impact_weight": {
-          "old": 0.66064,
-          "new": 0.62214,
-          "delta": -0.0385
-        },
-        "team_residual_weight": {
-          "old": 0.48337,
-          "new": 0.44949,
-          "delta": -0.03388
+        "home_court_boost": {
+          "old": 0.0,
+          "new": 0.00092,
+          "delta": 0.00092
         },
         "market_spread_prior_weight": {
-          "old": 0.69417,
-          "new": 0.71745,
-          "delta": 0.02328
+          "old": 0.64997,
+          "new": 0.67858,
+          "delta": 0.02861
         },
         "market_total_prior_weight": {
-          "old": 0.68464,
-          "new": 0.71002,
-          "delta": 0.02538
+          "old": 0.62375,
+          "new": 0.65343,
+          "delta": 0.02968
         }
       }
     },
     {
       "date": "2026-12-15",
       "games": 2,
-      "version_used": "v1.0.10",
-      "version_after": "v1.0.11",
+      "version_used": "v1.0.4503",
+      "version_after": "v1.0.4504",
       "day_metrics": {
         "eval_games": 2,
-        "score_mae": 3.512,
-        "margin_mae": 7.025,
-        "total_mae": 0.885,
-        "win_acc": 0.5,
-        "brier_score": 0.2739,
+        "score_mae": 2.642,
+        "margin_mae": 5.285,
+        "total_mae": 1.985,
+        "win_acc": 1.0,
+        "win_stats": {
+          "hits": 2,
+          "n": 2,
+          "acc": 1.0,
+          "ci95": [
+            0.3424,
+            1.0
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.1676,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": 0.388,
-          "home_margin_bias": -7.025,
-          "possessions_bias": 2.71,
-          "pf_bias": 9.12,
-          "fta_bias": 11.07,
-          "three_pa_bias": -6.187,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": 1.11,
+          "fused_team_pts_bias": 0.992,
+          "home_margin_bias": 0.79,
+          "possessions_bias": -0.525,
+          "pf_bias": 7.108,
+          "fta_bias": 11.288,
+          "three_pa_bias": -7.148,
+          "tov_bias": 0.843,
+          "orb_bias": -2.117
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 10.77,
-          "pure_total_mae": 13.03
+          "pure_margin_mae": 8.27,
+          "pure_total_mae": 2.22,
+          "pure_total_bias": -2.22,
+          "pure_brier": 0.132,
+          "pure_win_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 2,
           "open_margin_mae": 4.0,
           "open_total_mae": 1.5,
           "open_win_acc": 1.0,
-          "model_ats_open_acc": 0.5,
-          "model_ats_open_n": 2,
-          "model_ou_open_acc": 1.0,
-          "model_ou_open_n": 2
+          "open_win_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.0,
+          "model_ats_open_n": 1,
+          "model_ats_open_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.0,
+          "model_ou_open_n": 1,
+          "model_ou_open_stats": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 2,
           "vegas_margin_mae": 4.0,
           "vegas_total_mae": 5.0,
           "vegas_win_acc": 1.0,
-          "model_ats_close_acc": 0.0,
-          "model_ats_close_n": 2,
+          "vegas_win_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 1.0,
+          "model_ats_close_n": 1,
+          "model_ats_close_stats": {
+            "hits": 1,
+            "n": 1,
+            "acc": 1.0,
+            "ci95": [
+              0.2065,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_close_acc": 1.0,
-          "model_ou_close_n": 2
+          "model_ou_close_n": 2,
+          "model_ou_close_stats": {
+            "hits": 2,
+            "n": 2,
+            "acc": 1.0,
+            "ci95": [
+              0.3424,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 0,
+            "n": 1,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.96484,
-          "new": 0.96717,
-          "delta": 0.00233
+          "old": 1.04287,
+          "new": 1.04749,
+          "delta": 0.00462
         },
         "fg2_cal_offset": {
-          "old": 0.04531,
-          "new": 0.04568,
-          "delta": 0.00037
+          "old": -0.0213,
+          "new": -0.02369,
+          "delta": -0.00239
         },
         "fg3_cal_offset": {
-          "old": 0.03338,
-          "new": 0.03365,
-          "delta": 0.00027
+          "old": -0.01656,
+          "new": -0.01842,
+          "delta": -0.00186
         },
         "three_rate_mult": {
-          "old": 1.04411,
-          "new": 1.0621,
-          "delta": 0.01799
+          "old": 1.0097,
+          "new": 1.01222,
+          "delta": 0.00252
         },
         "foul_cal_mult": {
-          "old": 0.87458,
-          "new": 0.88521,
-          "delta": 0.01063
+          "old": 0.90437,
+          "new": 0.90122,
+          "delta": -0.00315
         },
-        "home_court_fg_boost": {
-          "old": 0.00218,
-          "new": 0.00292,
-          "delta": 0.00074
+        "tov_cal_mult": {
+          "old": 0.8958,
+          "new": 0.90732,
+          "delta": 0.01152
         },
-        "home_court_def_boost": {
-          "old": 0.00211,
-          "new": 0.0026,
-          "delta": 0.00049
+        "orb_cal_mult": {
+          "old": 0.86758,
+          "new": 0.84404,
+          "delta": -0.02354
         },
-        "defense_impact_weight": {
-          "old": 0.62214,
-          "new": 0.58337,
-          "delta": -0.03877
-        },
-        "team_residual_weight": {
-          "old": 0.44949,
-          "new": 0.41537,
-          "delta": -0.03412
+        "home_court_boost": {
+          "old": 0.00092,
+          "new": 0.00183,
+          "delta": 0.00091
         },
         "market_spread_prior_weight": {
-          "old": 0.71745,
-          "new": 0.73574,
-          "delta": 0.01829
+          "old": 0.67858,
+          "new": 0.70105,
+          "delta": 0.02247
         },
         "market_total_prior_weight": {
-          "old": 0.71002,
-          "new": 0.72995,
-          "delta": 0.01993
+          "old": 0.65343,
+          "new": 0.67687,
+          "delta": 0.02344
         }
       }
     },
     {
       "date": "2026-12-16",
       "games": 13,
-      "version_used": "v1.0.11",
-      "version_after": "v1.0.12",
+      "version_used": "v1.0.4504",
+      "version_after": "v1.0.4505",
       "day_metrics": {
         "eval_games": 13,
-        "score_mae": 8.195,
-        "margin_mae": 12.155,
-        "total_mae": 12.189,
-        "win_acc": 0.5385,
-        "brier_score": 0.2164,
-        "spread_slope": 0.392,
-        "bias": {
-          "team_pts_bias": -0.366,
-          "home_margin_bias": 1.158,
-          "possessions_bias": 2.487,
-          "pf_bias": 3.67,
-          "fta_bias": -0.313,
-          "three_pa_bias": 1.018,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+        "score_mae": 8.416,
+        "margin_mae": 12.028,
+        "total_mae": 12.318,
+        "win_acc": 0.7692,
+        "win_stats": {
+          "hits": 10,
+          "n": 13,
+          "acc": 0.7692,
+          "ci95": [
+            0.4974,
+            0.9182
+          ],
+          "sample_note": "样本太小，不能说明有优势"
         },
+        "brier_score": 0.1953,
+        "spread_slope": 0.324,
+        "bias": {
+          "team_pts_bias": 0.196,
+          "fused_team_pts_bias": 0.802,
+          "home_margin_bias": 1.364,
+          "possessions_bias": -0.955,
+          "pf_bias": 1.812,
+          "fta_bias": -0.51,
+          "three_pa_bias": -0.897,
+          "tov_bias": 0.253,
+          "orb_bias": -0.178
+        },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 12.979,
-          "pure_total_mae": 14.907
+          "pure_margin_mae": 11.759,
+          "pure_total_mae": 11.904,
+          "pure_total_bias": -0.392,
+          "pure_brier": 0.2109,
+          "pure_win_stats": {
+            "hits": 9,
+            "n": 13,
+            "acc": 0.6923,
+            "ci95": [
+              0.4237,
+              0.8732
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": 0.7055,
+          "pure_vs_close_total_p": 0.7165
         },
         "opening_line_benchmark": {
           "games_with_open": 13,
           "open_margin_mae": 12.5,
           "open_total_mae": 12.808,
           "open_win_acc": 0.6923,
-          "model_ats_open_acc": 0.5,
-          "model_ats_open_n": 12,
-          "model_ou_open_acc": 0.5833,
-          "model_ou_open_n": 12
+          "open_win_stats": {
+            "hits": 9,
+            "n": 13,
+            "acc": 0.6923,
+            "ci95": [
+              0.4237,
+              0.8732
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.7273,
+          "model_ats_open_n": 11,
+          "model_ats_open_stats": {
+            "hits": 8,
+            "n": 11,
+            "acc": 0.7273,
+            "ci95": [
+              0.4344,
+              0.9025
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.6364,
+          "model_ou_open_n": 11,
+          "model_ou_open_stats": {
+            "hits": 7,
+            "n": 11,
+            "acc": 0.6364,
+            "ci95": [
+              0.3538,
+              0.8483
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 13,
           "vegas_margin_mae": 11.269,
           "vegas_total_mae": 12.346,
           "vegas_win_acc": 0.7692,
-          "model_ats_close_acc": 0.4167,
-          "model_ats_close_n": 12,
-          "model_ou_close_acc": 0.4167,
-          "model_ou_close_n": 12
+          "vegas_win_stats": {
+            "hits": 10,
+            "n": 13,
+            "acc": 0.7692,
+            "ci95": [
+              0.4974,
+              0.9182
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.4,
+          "model_ats_close_n": 10,
+          "model_ats_close_stats": {
+            "hits": 4,
+            "n": 10,
+            "acc": 0.4,
+            "ci95": [
+              0.1682,
+              0.6873
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.4615,
+          "model_ou_close_n": 13,
+          "model_ou_close_stats": {
+            "hits": 6,
+            "n": 13,
+            "acc": 0.4615,
+            "ci95": [
+              0.2321,
+              0.7086
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 4,
+            "n": 9,
+            "acc": 0.4444,
+            "ci95": [
+              0.1888,
+              0.7333
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 6,
+            "n": 11,
+            "acc": 0.5455,
+            "ci95": [
+              0.2801,
+              0.7873
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.96717,
-          "new": 0.97443,
-          "delta": 0.00726
+          "old": 1.04749,
+          "new": 1.05012,
+          "delta": 0.00263
         },
         "fg2_cal_offset": {
-          "old": 0.04568,
-          "new": 0.04134,
-          "delta": -0.00434
+          "old": -0.02369,
+          "new": -0.02545,
+          "delta": -0.00176
         },
         "fg3_cal_offset": {
-          "old": 0.03365,
-          "new": 0.03045,
-          "delta": -0.0032
+          "old": -0.01842,
+          "new": -0.01979,
+          "delta": -0.00137
         },
         "three_rate_mult": {
-          "old": 1.0621,
-          "new": 1.08613,
-          "delta": 0.02403
+          "old": 1.01222,
+          "new": 1.01486,
+          "delta": 0.00264
         },
         "foul_cal_mult": {
-          "old": 0.88521,
-          "new": 0.91371,
-          "delta": 0.0285
+          "old": 0.90122,
+          "new": 0.90629,
+          "delta": 0.00507
         },
-        "home_court_fg_boost": {
-          "old": 0.00292,
-          "new": 0.00447,
-          "delta": 0.00155
+        "tov_cal_mult": {
+          "old": 0.90732,
+          "new": 0.93078,
+          "delta": 0.02346
         },
-        "home_court_def_boost": {
-          "old": 0.0026,
-          "new": 0.00363,
-          "delta": 0.00103
+        "orb_cal_mult": {
+          "old": 0.84404,
+          "new": 0.82821,
+          "delta": -0.01583
         },
-        "defense_impact_weight": {
-          "old": 0.58337,
-          "new": 0.54435,
-          "delta": -0.03902
-        },
-        "team_residual_weight": {
-          "old": 0.41537,
-          "new": 0.38103,
-          "delta": -0.03434
+        "home_court_boost": {
+          "old": 0.00183,
+          "new": 0.00351,
+          "delta": 0.00168
         },
         "market_spread_prior_weight": {
-          "old": 0.73574,
-          "new": 0.75007,
-          "delta": 0.01433
+          "old": 0.70105,
+          "new": 0.71865,
+          "delta": 0.0176
         },
         "market_total_prior_weight": {
-          "old": 0.72995,
-          "new": 0.74557,
-          "delta": 0.01562
+          "old": 0.67687,
+          "new": 0.68437,
+          "delta": 0.0075
         }
       }
     },
     {
       "date": "2026-12-17",
       "games": 3,
-      "version_used": "v1.0.12",
-      "version_after": "v1.0.13",
+      "version_used": "v1.0.4505",
+      "version_after": "v1.0.4506",
       "day_metrics": {
         "eval_games": 3,
-        "score_mae": 6.923,
-        "margin_mae": 8.227,
-        "total_mae": 9.3,
+        "score_mae": 5.928,
+        "margin_mae": 7.177,
+        "total_mae": 9.11,
         "win_acc": 0.6667,
-        "brier_score": 0.2861,
+        "win_stats": {
+          "hits": 2,
+          "n": 3,
+          "acc": 0.6667,
+          "ci95": [
+            0.2077,
+            0.9385
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.2763,
         "spread_slope": 1.0,
         "bias": {
-          "team_pts_bias": -4.65,
-          "home_margin_bias": -7.8,
-          "possessions_bias": -2.057,
-          "pf_bias": 1.303,
-          "fta_bias": -5.083,
-          "three_pa_bias": 1.945,
-          "tov_bias": 0.0,
-          "orb_bias": 0.0
+          "team_pts_bias": -1.558,
+          "fused_team_pts_bias": -2.618,
+          "home_margin_bias": -4.923,
+          "possessions_bias": -4.37,
+          "pf_bias": -0.112,
+          "fta_bias": -4.123,
+          "three_pa_bias": 1.817,
+          "tov_bias": -0.988,
+          "orb_bias": 0.16
         },
+        "sample_caveat": "样本太小，不能说明有优势",
         "pure_basketball": {
-          "pure_margin_mae": 9.557,
-          "pure_total_mae": 14.883
+          "pure_margin_mae": 9.317,
+          "pure_total_mae": 8.99,
+          "pure_total_bias": 3.117,
+          "pure_brier": 0.3391,
+          "pure_win_stats": {
+            "hits": 0,
+            "n": 3,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.5615
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
         },
         "opening_line_benchmark": {
           "games_with_open": 3,
           "open_margin_mae": 7.833,
           "open_total_mae": 9.167,
           "open_win_acc": 0.6667,
+          "open_win_stats": {
+            "hits": 2,
+            "n": 3,
+            "acc": 0.6667,
+            "ci95": [
+              0.2077,
+              0.9385
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
           "model_ats_open_acc": 0.5,
           "model_ats_open_n": 2,
+          "model_ats_open_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
           "model_ou_open_acc": 0.5,
-          "model_ou_open_n": 2
+          "model_ou_open_n": 2,
+          "model_ou_open_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
         },
         "vegas_benchmark": {
           "games_with_odds": 3,
           "vegas_margin_mae": 7.167,
           "vegas_total_mae": 9.833,
           "vegas_win_acc": 0.6667,
-          "model_ats_close_acc": 0.5,
-          "model_ats_close_n": 2,
-          "model_ou_close_acc": 1.0,
-          "model_ou_close_n": 3
+          "vegas_win_stats": {
+            "hits": 2,
+            "n": 3,
+            "acc": 0.6667,
+            "ci95": [
+              0.2077,
+              0.9385
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.3333,
+          "model_ats_close_n": 3,
+          "model_ats_close_stats": {
+            "hits": 1,
+            "n": 3,
+            "acc": 0.3333,
+            "ci95": [
+              0.0615,
+              0.7923
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.6667,
+          "model_ou_close_n": 3,
+          "model_ou_close_stats": {
+            "hits": 2,
+            "n": 3,
+            "acc": 0.6667,
+            "ci95": [
+              0.2077,
+              0.9385
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 0,
+            "n": 2,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.6576
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
         }
       },
       "param_deltas": {
         "pace_cal_mult": {
-          "old": 0.97443,
-          "new": 0.98167,
-          "delta": 0.00724
+          "old": 1.05012,
+          "new": 1.05143,
+          "delta": 0.00131
         },
         "fg2_cal_offset": {
-          "old": 0.04134,
-          "new": 0.03708,
-          "delta": -0.00426
+          "old": -0.02545,
+          "new": -0.02607,
+          "delta": -0.00062
         },
         "fg3_cal_offset": {
-          "old": 0.03045,
-          "new": 0.02731,
-          "delta": -0.00314
+          "old": -0.01979,
+          "new": -0.02027,
+          "delta": -0.00048
         },
         "three_rate_mult": {
-          "old": 1.08613,
-          "new": 1.1134,
-          "delta": 0.02727
+          "old": 1.01486,
+          "new": 1.02122,
+          "delta": 0.00636
         },
         "foul_cal_mult": {
-          "old": 0.91371,
-          "new": 0.94018,
-          "delta": 0.02647
+          "old": 0.90629,
+          "new": 0.90865,
+          "delta": 0.00236
         },
-        "home_court_fg_boost": {
-          "old": 0.00447,
-          "new": 0.00591,
-          "delta": 0.00144
+        "tov_cal_mult": {
+          "old": 0.93078,
+          "new": 0.94889,
+          "delta": 0.01811
         },
-        "home_court_def_boost": {
-          "old": 0.00363,
-          "new": 0.00459,
-          "delta": 0.00096
+        "orb_cal_mult": {
+          "old": 0.82821,
+          "new": 0.80962,
+          "delta": -0.01859
         },
-        "defense_impact_weight": {
-          "old": 0.54435,
-          "new": 0.50578,
-          "delta": -0.03857
-        },
-        "team_residual_weight": {
-          "old": 0.38103,
-          "new": 0.34708,
-          "delta": -0.03395
+        "home_court_boost": {
+          "old": 0.00351,
+          "new": 0.00519,
+          "delta": 0.00168
         },
         "market_spread_prior_weight": {
-          "old": 0.75007,
-          "new": 0.74605,
-          "delta": -0.00402
+          "old": 0.71865,
+          "new": 0.70687,
+          "delta": -0.01178
         },
         "market_total_prior_weight": {
-          "old": 0.74557,
-          "new": 0.75771,
-          "delta": 0.01214
+          "old": 0.68437,
+          "new": 0.69344,
+          "delta": 0.00907
+        }
+      }
+    },
+    {
+      "date": "2026-12-18",
+      "games": 12,
+      "version_used": "v1.0.4506",
+      "version_after": "v1.0.4507",
+      "day_metrics": {
+        "eval_games": 12,
+        "score_mae": 8.658,
+        "margin_mae": 10.506,
+        "total_mae": 12.516,
+        "win_acc": 0.4167,
+        "win_stats": {
+          "hits": 5,
+          "n": 12,
+          "acc": 0.4167,
+          "ci95": [
+            0.1933,
+            0.6805
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.2865,
+        "spread_slope": 0.31,
+        "bias": {
+          "team_pts_bias": 3.492,
+          "fused_team_pts_bias": 3.435,
+          "home_margin_bias": -4.367,
+          "possessions_bias": -2.287,
+          "pf_bias": 0.623,
+          "fta_bias": -0.52,
+          "three_pa_bias": 0.005,
+          "tov_bias": -1.877,
+          "orb_bias": -0.744
+        },
+        "sample_caveat": "样本太小，不能说明有优势",
+        "pure_basketball": {
+          "pure_margin_mae": 12.477,
+          "pure_total_mae": 13.105,
+          "pure_total_bias": -6.983,
+          "pure_brier": 0.3282,
+          "pure_win_stats": {
+            "hits": 4,
+            "n": 12,
+            "acc": 0.3333,
+            "ci95": [
+              0.1381,
+              0.6094
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": 0.041,
+          "pure_vs_close_total_p": 0.88
+        },
+        "opening_line_benchmark": {
+          "games_with_open": 12,
+          "open_margin_mae": 9.667,
+          "open_total_mae": 12.917,
+          "open_win_acc": 0.5833,
+          "open_win_stats": {
+            "hits": 7,
+            "n": 12,
+            "acc": 0.5833,
+            "ci95": [
+              0.3195,
+              0.8067
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.0,
+          "model_ats_open_n": 6,
+          "model_ats_open_stats": {
+            "hits": 0,
+            "n": 6,
+            "acc": 0.0,
+            "ci95": [
+              0.0,
+              0.3903
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.5556,
+          "model_ou_open_n": 9,
+          "model_ou_open_stats": {
+            "hits": 5,
+            "n": 9,
+            "acc": 0.5556,
+            "ci95": [
+              0.2667,
+              0.8112
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "vegas_benchmark": {
+          "games_with_odds": 12,
+          "vegas_margin_mae": 10.417,
+          "vegas_total_mae": 13.333,
+          "vegas_win_acc": 0.4167,
+          "vegas_win_stats": {
+            "hits": 5,
+            "n": 12,
+            "acc": 0.4167,
+            "ci95": [
+              0.1933,
+              0.6805
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 0.6,
+          "model_ats_close_n": 10,
+          "model_ats_close_stats": {
+            "hits": 6,
+            "n": 10,
+            "acc": 0.6,
+            "ci95": [
+              0.3127,
+              0.8318
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.6364,
+          "model_ou_close_n": 11,
+          "model_ou_close_stats": {
+            "hits": 7,
+            "n": 11,
+            "acc": 0.6364,
+            "ci95": [
+              0.3538,
+              0.8483
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 2,
+            "n": 6,
+            "acc": 0.3333,
+            "ci95": [
+              0.0968,
+              0.7
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 5,
+            "n": 8,
+            "acc": 0.625,
+            "ci95": [
+              0.3057,
+              0.8632
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
+        }
+      },
+      "param_deltas": {
+        "pace_cal_mult": {
+          "old": 1.05143,
+          "new": 1.04865,
+          "delta": -0.00278
+        },
+        "fg2_cal_offset": {
+          "old": -0.02607,
+          "new": -0.02256,
+          "delta": 0.00351
+        },
+        "fg3_cal_offset": {
+          "old": -0.02027,
+          "new": -0.01754,
+          "delta": 0.00273
+        },
+        "three_rate_mult": {
+          "old": 1.02122,
+          "new": 1.02139,
+          "delta": 0.00017
+        },
+        "foul_cal_mult": {
+          "old": 0.90865,
+          "new": 0.91301,
+          "delta": 0.00436
+        },
+        "orb_cal_mult": {
+          "old": 0.80962,
+          "new": 0.8,
+          "delta": -0.00962
+        },
+        "home_court_boost": {
+          "old": 0.00519,
+          "new": 0.00621,
+          "delta": 0.00102
+        },
+        "market_spread_prior_weight": {
+          "old": 0.70687,
+          "new": 0.72318,
+          "delta": 0.01631
+        },
+        "market_total_prior_weight": {
+          "old": 0.69344,
+          "new": 0.69806,
+          "delta": 0.00462
+        }
+      }
+    },
+    {
+      "date": "2026-12-19",
+      "games": 4,
+      "version_used": "v1.0.4507",
+      "version_after": "v1.0.4508",
+      "day_metrics": {
+        "eval_games": 4,
+        "score_mae": 8.82,
+        "margin_mae": 8.52,
+        "total_mae": 16.51,
+        "win_acc": 0.75,
+        "win_stats": {
+          "hits": 3,
+          "n": 4,
+          "acc": 0.75,
+          "ci95": [
+            0.3006,
+            0.9544
+          ],
+          "sample_note": "样本太小，不能说明有优势"
+        },
+        "brier_score": 0.174,
+        "spread_slope": 1.0,
+        "bias": {
+          "team_pts_bias": -1.051,
+          "fused_team_pts_bias": -1.725,
+          "home_margin_bias": -1.858,
+          "possessions_bias": -3.185,
+          "pf_bias": 1.129,
+          "fta_bias": -0.665,
+          "three_pa_bias": -2.903,
+          "tov_bias": -2.794,
+          "orb_bias": -0.127
+        },
+        "sample_caveat": "样本太小，不能说明有优势",
+        "pure_basketball": {
+          "pure_margin_mae": 7.907,
+          "pure_total_mae": 17.123,
+          "pure_total_bias": 2.103,
+          "pure_brier": 0.184,
+          "pure_win_stats": {
+            "hits": 3,
+            "n": 4,
+            "acc": 0.75,
+            "ci95": [
+              0.3006,
+              0.9544
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "pure_vs_close_margin_p": null,
+          "pure_vs_close_total_p": null
+        },
+        "opening_line_benchmark": {
+          "games_with_open": 4,
+          "open_margin_mae": 8.75,
+          "open_total_mae": 16.25,
+          "open_win_acc": 0.75,
+          "open_win_stats": {
+            "hits": 3,
+            "n": 4,
+            "acc": 0.75,
+            "ci95": [
+              0.3006,
+              0.9544
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_open_acc": 0.5,
+          "model_ats_open_n": 2,
+          "model_ats_open_stats": {
+            "hits": 1,
+            "n": 2,
+            "acc": 0.5,
+            "ci95": [
+              0.0945,
+              0.9055
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_open_acc": 0.3333,
+          "model_ou_open_n": 3,
+          "model_ou_open_stats": {
+            "hits": 1,
+            "n": 3,
+            "acc": 0.3333,
+            "ci95": [
+              0.0615,
+              0.7923
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "vegas_benchmark": {
+          "games_with_odds": 4,
+          "vegas_margin_mae": 10.5,
+          "vegas_total_mae": 15.75,
+          "vegas_win_acc": 0.75,
+          "vegas_win_stats": {
+            "hits": 3,
+            "n": 4,
+            "acc": 0.75,
+            "ci95": [
+              0.3006,
+              0.9544
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "model_ats_close_acc": 1.0,
+          "model_ats_close_n": 3,
+          "model_ats_close_stats": {
+            "hits": 3,
+            "n": 3,
+            "acc": 1.0,
+            "ci95": [
+              0.4385,
+              1.0
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          },
+          "model_ou_close_acc": 0.3333,
+          "model_ou_close_n": 3,
+          "model_ou_close_stats": {
+            "hits": 1,
+            "n": 3,
+            "acc": 0.3333,
+            "ci95": [
+              0.0615,
+              0.7923
+            ],
+            "sample_note": "样本太小，不能说明有优势",
+            "breakeven_110": 0.5238
+          }
+        },
+        "line_movement_alignment": {
+          "spread": {
+            "hits": 2,
+            "n": 3,
+            "acc": 0.6667,
+            "ci95": [
+              0.2077,
+              0.9385
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          },
+          "total": {
+            "hits": 1,
+            "n": 3,
+            "acc": 0.3333,
+            "ci95": [
+              0.0615,
+              0.7923
+            ],
+            "sample_note": "样本太小，不能说明有优势"
+          }
+        }
+      },
+      "param_deltas": {
+        "pace_cal_mult": {
+          "old": 1.04865,
+          "new": 1.04412,
+          "delta": -0.00453
+        },
+        "fg2_cal_offset": {
+          "old": -0.02256,
+          "new": -0.01737,
+          "delta": 0.00519
+        },
+        "fg3_cal_offset": {
+          "old": -0.01754,
+          "new": -0.0135,
+          "delta": 0.00404
+        },
+        "three_rate_mult": {
+          "old": 1.02139,
+          "new": 1.01648,
+          "delta": -0.00491
+        },
+        "foul_cal_mult": {
+          "old": 0.91301,
+          "new": 0.91723,
+          "delta": 0.00422
+        },
+        "tov_cal_mult": {
+          "old": 0.94889,
+          "new": 0.94086,
+          "delta": -0.00803
+        },
+        "home_court_boost": {
+          "old": 0.00621,
+          "new": 0.00677,
+          "delta": 0.00056
+        },
+        "market_spread_prior_weight": {
+          "old": 0.72318,
+          "new": 0.73585,
+          "delta": 0.01267
+        },
+        "market_total_prior_weight": {
+          "old": 0.69806,
+          "new": 0.68865,
+          "delta": -0.00941
         }
       }
     }
-  ]
+  ],
+  "referee_model_comparison": {
+    "games_evaluated": 90,
+    "ridge_next_day_fta_corr": 0.1412,
+    "legacy_next_day_fta_corr": 0.1466,
+    "delta": -0.0054
+  }
 }

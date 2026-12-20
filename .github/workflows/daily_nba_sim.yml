@@ -2,23 +2,19 @@ name: Daily NBA Simulation & Self-Calibration
 
 on:
   schedule:
-    # Daily Post-Game Actuals Sync & Calibration: 11:17 UTC (06:17 EST / 03:17 PST)
-    - cron: '17 11 * * *'
-    # Primary Pre-Game Simulation & Recording: 16:23 UTC (11:23 EST / 08:23 PST, after 09:00 EST ref release)
-    - cron: '23 16 * * *'
-    # Late Pre-Game Injury/Lineup Refresh: 21:11 UTC (16:11 EST / 13:11 PST; started games remain locked)
-    - cron: '11 21 * * *'
+    # Off-peak every 30 minutes; DST-aware America/New_York planner decides what is due (P0 #6).
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Run mode (pregame / postgame / both / backtest)'
+        description: 'Run mode (auto / pregame / postgame / backtest)'
         required: true
-        default: 'pregame'
+        default: 'auto'
         type: choice
         options:
+          - auto
           - pregame
           - postgame
-          - both
           - backtest
       game_date:
         description: 'Optional override date YYYY-MM-DD (blank = automatic US/ET date)'
@@ -28,7 +24,7 @@ on:
       sims:
         description: 'Monte Carlo simulations per game'
         required: false
-        default: '300'
+        default: '4000'
         type: string
 
 permissions:
@@ -55,10 +51,26 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
 
-      - name: Install dependencies
+      - name: Install minimal dependencies
         run: pip install -r requirements.txt
 
+      - name: Check DST-aware ET execution plan (--plan)
+        id: plan
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.mode }}" != "auto" ]]; then
+            echo "run_mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+            echo "has_work=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          PLAN_JSON=$(python3 -m nba_sim.cli auto --plan)
+          echo "$PLAN_JSON"
+          HAS_WORK=$(echo "$PLAN_JSON" | python3 -c "import sys,json; print('true' if json.load(sys.stdin).get('has_work') else 'false')")
+          echo "run_mode=auto" >> "$GITHUB_OUTPUT"
+          echo "has_work=${HAS_WORK}" >> "$GITHUB_OUTPUT"
+
       - name: Restore completed NBA game summary cache
+        if: steps.plan.outputs.has_work == 'true'
         uses: actions/cache@v4
         with:
           path: data/cache/games
@@ -66,81 +78,52 @@ jobs:
           restore-keys: |
             nba-games-2027-
 
-      - name: Determine execution mode
-        id: mode
-        shell: bash
-        run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            MODE="${{ inputs.mode }}"
-          elif [[ "${{ github.event.schedule }}" == "17 11 * * *" ]]; then
-            MODE="postgame"
-          else
-            MODE="pregame"
-          fi
-          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
-          echo "Selected execution mode: ${MODE}"
+      - name: Fast smoke check (full test suite runs in ci_tests.yml on push)
+        if: steps.plan.outputs.has_work == 'true'
+        run: python3 -m unittest tests.test_simulator.TestNBASimulator.test_normalizers tests.test_simulator.TestNBASimulator.test_scheduler_decisions -v
 
-      - name: Run unit tests
-        run: python3 -m unittest discover -s tests -v
-
-      - name: Run Post-Game Evaluation & Calibration Iteration
-        if: steps.mode.outputs.mode == 'postgame' || steps.mode.outputs.mode == 'both'
+      - name: Execute scheduled / manual NBA pipeline
+        if: steps.plan.outputs.has_work == 'true'
+        env:
+          RUN_MODE: ${{ steps.plan.outputs.run_mode }}
+          GAME_DATE: ${{ inputs.game_date }}
+          SIMS: ${{ inputs.sims || '4000' }}
         run: |
           DATE_ARG=""
-          if [[ -n "${{ inputs.game_date }}" ]]; then
-            DATE_ARG="--date ${{ inputs.game_date }}"
+          if [[ -n "$GAME_DATE" ]]; then
+            DATE_ARG="--date ${GAME_DATE}"
           fi
-          python3 -m nba_sim.cli postgame ${DATE_ARG}
+          if [[ "$RUN_MODE" == "auto" ]]; then
+            python3 -m nba_sim.cli auto --sims "${SIMS}"
+          elif [[ "$RUN_MODE" == "pregame" ]]; then
+            python3 -m nba_sim.cli pregame ${DATE_ARG} --sims "${SIMS}" --force
+          elif [[ "$RUN_MODE" == "postgame" ]]; then
+            python3 -m nba_sim.cli postgame ${DATE_ARG}
+          elif [[ "$RUN_MODE" == "backtest" ]]; then
+            python3 -m nba_sim.cli backtest --days 13 --sims 1000 --ablation --ref-eval
+          fi
           python3 -m nba_sim.cli status
 
-      - name: Run Pre-Game Live Simulation & Recording
-        if: steps.mode.outputs.mode == 'pregame' || steps.mode.outputs.mode == 'both'
-        run: |
-          DATE_ARG=""
-          if [[ -n "${{ inputs.game_date }}" ]]; then
-            DATE_ARG="--date ${{ inputs.game_date }}"
-          fi
-          SIMS="${{ inputs.sims || '300' }}"
-          python3 -m nba_sim.cli pregame ${DATE_ARG} --sims "${SIMS}" --force
-
-      - name: Run Walk-Forward Backtest (manual option)
-        if: steps.mode.outputs.mode == 'backtest'
-        run: |
-          python3 -m nba_sim.cli backtest --days 10 --sims 80
-
-      - name: Publish Markdown Summary to GitHub Actions UI
-        shell: bash
-        run: |
-          echo "## 🏀 NBA Simulation & Calibration Run (${{ steps.mode.outputs.mode }})" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          python3 -m nba_sim.cli status >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          LATEST_PRE=$(ls -t reports/pregame_*.md 2>/dev/null | head -n 1 || true)
-          if [[ -n "$LATEST_PRE" && ( "${{ steps.mode.outputs.mode }}" == "pregame" || "${{ steps.mode.outputs.mode }}" == "both" ) ]]; then
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            cat "$LATEST_PRE" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          LATEST_CAL=$(ls -t reports/postgame_calibration_*.json 2>/dev/null | head -n 1 || true)
-          if [[ -n "$LATEST_CAL" && ( "${{ steps.mode.outputs.mode }}" == "postgame" || "${{ steps.mode.outputs.mode }}" == "both" ) ]]; then
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "### Latest Post-Game Calibration Log (\`${LATEST_CAL}\`)" >> "$GITHUB_STEP_SUMMARY"
-            echo '```json' >> "$GITHUB_STEP_SUMMARY"
-            cat "$LATEST_CAL" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Commit & Push Updated Database and Daily Reports
+      - name: Commit & Push Text Ledger and Reports (3 retries, fail loudly)
+        if: steps.plan.outputs.has_work == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/nba_sim.db reports/
+          git add data/ledger/ reports/
           if git diff --cached --quiet; then
-            echo "No database or report changes to commit."
-          else
-            VER=$(python3 -c "from nba_sim.db import SimulationDB; print(SimulationDB().get_latest_model_version()[0])")
-            STAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-            git commit -m "chore(nba-sim): daily ${{ steps.mode.outputs.mode }} run (${VER}) - ${STAMP}"
-            git pull --rebase origin main || true
-            git push origin HEAD:main
+            echo "No ledger or report changes to commit."
+            exit 0
           fi
+          VER=$(python3 -c "from nba_sim.db import SimulationDB; print(SimulationDB(auto_import_ledger=True).get_latest_model_version(source='live')[0])")
+          STAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+          git commit -m "chore(nba-sim): daily ${{ steps.plan.outputs.run_mode }} run (${VER}) - ${STAMP}"
+          for attempt in 1 2 3; do
+            echo "Push attempt ${attempt}/3..."
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              echo "Push succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "ERROR: Failed to push ledger updates after 3 attempts!" >&2
+          exit 1
