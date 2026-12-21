@@ -295,8 +295,14 @@ def _run_postgame(
         recorded += 1
         print(f"  Recorded actual: {at} {parsed['away_score']} @ {ht} {parsed['home_score']} (Poss {parsed['possessions']:.1f})")
 
-    all_matched = db.get_matched_predictions_and_actuals(run_types=("pregame",), limit=80)
-    if len(all_matched) < 10:
+    version, params, team_res = db.get_latest_model_version(source="live")
+    major_prefix = f"{version.split('.')[0]}." if "." in version else None
+    all_matched = db.get_matched_predictions_and_actuals(
+        run_types=("pregame",), limit=80, version_prefix=major_prefix
+    )
+    if not all_matched:
+        all_matched = db.get_matched_predictions_and_actuals(run_types=("pregame",), limit=80)
+    if len(all_matched) < 10 and major_prefix is None:
         all_matched = db.get_matched_predictions_and_actuals(run_types=("pregame", "backtest"), limit=80)
     day_matched = [r for r in all_matched if r["game_date"] == target_date]
     day_eval = evaluate_matched_games(day_matched)
@@ -319,7 +325,6 @@ def _run_postgame(
         db.export_ledger()
         return None
 
-    version, params, team_res = db.get_latest_model_version(source="live")
     new_params, new_res, metrics_used, deltas = calibrate_model_parameters(
         params, team_res, all_matched[:60], learning_rate=lr
     )
@@ -328,7 +333,7 @@ def _run_postgame(
         version=next_ver,
         params=new_params,
         team_residuals=new_res,
-        notes=f"Post-game calibration for {target_date} (day={len(day_matched)}, rolling={len(all_matched[:60])})",
+        notes=f"Post-game calibration for {target_date} (series={major_prefix or 'all'}, day={len(day_matched)}, rolling={len(all_matched[:60])})",
         metrics=metrics_used,
         source="live",
     )

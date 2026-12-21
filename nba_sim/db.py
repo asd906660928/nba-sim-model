@@ -537,14 +537,19 @@ class SimulationDB:
         run_types: Tuple[str, ...] = ("pregame", "backtest"),
         since_date: Optional[str] = None,
         limit: int = 300,
+        version_prefix: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """Join latest prediction per game_id with actual completed game results."""
         placeholders = ",".join("?" for _ in run_types)
         params: List[Any] = list(run_types)
-        date_clause = ""
+        extra_clauses = []
         if since_date:
-            date_clause = "AND a.game_date >= ?"
+            extra_clauses.append("AND a.game_date >= ?")
             params.append(since_date)
+        if version_prefix:
+            extra_clauses.append("AND p.model_version LIKE ?")
+            params.append(f"{version_prefix}%")
+        extra_sql = " ".join(extra_clauses)
         params.append(limit)
         sql = f"""
             SELECT p.*,
@@ -565,7 +570,7 @@ class SimulationDB:
                    a.officials_json AS act_officials_json
             FROM predictions p
             INNER JOIN actual_results a ON p.game_id = a.game_id
-            WHERE p.run_type IN ({placeholders}) {date_clause}
+            WHERE p.run_type IN ({placeholders}) {extra_sql}
             ORDER BY a.game_date DESC, p.recorded_at DESC
             LIMIT ?
         """
